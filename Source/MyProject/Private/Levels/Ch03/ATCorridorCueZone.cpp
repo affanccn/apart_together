@@ -1,0 +1,114 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Levels/Ch03/ATCorridorCueZone.h"
+#include "Characters/ATPlayerBase.h"
+#include "Components/BoxComponent.h"
+#include "Components/SceneComponent.h"
+#include "Core/ATGameState.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
+
+AATCorridorCueZone::AATCorridorCueZone()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	bReplicates = true;
+
+	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+	SetRootComponent(SceneRoot);
+
+	TriggerBox = CreateDefaultSubobject<UBoxComponent>(TEXT("TriggerBox"));
+	TriggerBox->SetupAttachment(SceneRoot);
+	TriggerBox->SetBoxExtent(FVector(150.0f, 150.0f, 140.0f));
+	TriggerBox->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+}
+
+void AATCorridorCueZone::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (TriggerBox)
+	{
+		TriggerBox->OnComponentBeginOverlap.AddDynamic(this, &AATCorridorCueZone::OnTriggerBeginOverlap);
+	}
+}
+
+void AATCorridorCueZone::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(Line2TimerHandle);
+		World->GetTimerManager().ClearTimer(Line3TimerHandle);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AATCorridorCueZone::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
+	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(OtherActor);
+	if (!PlayerCharacter || (TriggerRole != EATPlayerRole::None && PlayerCharacter->GetPlayerRole() != TriggerRole))
+	{
+		return;
+	}
+
+	if (ProximityCueSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, ProximityCueSound, GetActorLocation());
+	}
+
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (bOneShotDialogue && bHasPlayedDialogue)
+	{
+		return;
+	}
+
+	bHasPlayedDialogue = true;
+
+	UWorld* World = GetWorld();
+	if (AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr)
+	{
+		if (bAdvanceToMazeNavigationStage)
+		{
+			GS->SetChapter3Stage(EATChapter3Stage::MazeNavigation);
+		}
+
+		if (!FirstLine.IsEmpty())
+		{
+			GS->Multicast_BroadcastDialogue(FirstSpeaker, FirstLine, FirstDuration);
+		}
+	}
+
+	if (World && !SecondLine.IsEmpty())
+	{
+		World->GetTimerManager().ClearTimer(Line2TimerHandle);
+		World->GetTimerManager().SetTimer(Line2TimerHandle, this, &AATCorridorCueZone::PlaySecondLine, FMath::Max(0.1f, SecondDelay), false);
+	}
+
+	if (World && !ThirdLine.IsEmpty())
+	{
+		World->GetTimerManager().ClearTimer(Line3TimerHandle);
+		World->GetTimerManager().SetTimer(Line3TimerHandle, this, &AATCorridorCueZone::PlayThirdLine, FMath::Max(0.2f, ThirdDelay), false);
+	}
+}
+
+void AATCorridorCueZone::PlaySecondLine()
+{
+	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	{
+		GS->Multicast_BroadcastDialogue(SecondSpeaker, SecondLine, SecondDuration);
+	}
+}
+
+void AATCorridorCueZone::PlayThirdLine()
+{
+	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	{
+		GS->Multicast_BroadcastDialogue(ThirdSpeaker, ThirdLine, ThirdDuration);
+	}
+}

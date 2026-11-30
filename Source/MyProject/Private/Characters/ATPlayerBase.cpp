@@ -9,6 +9,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -32,6 +33,18 @@ AATPlayerBase::AATPlayerBase()
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
 	FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
 	FirstPersonCamera->bUsePawnControlRotation = true;
+
+	LanternLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("LanternLight"));
+	LanternLight->SetupAttachment(FirstPersonCamera);
+	LanternLight->SetRelativeLocation(FVector(15.0f, 0.0f, -8.0f));
+	LanternLight->Intensity = 3500.0f;
+	LanternLight->AttenuationRadius = 420.0f;
+	LanternLight->InnerConeAngle = 18.0f;
+	LanternLight->OuterConeAngle = 36.0f;
+	LanternLight->LightColor = FColor(255, 200, 130, 255);
+	LanternLight->bUseInverseSquaredFalloff = false;
+	LanternLight->LightFalloffExponent = 2.0f;
+	LanternLight->SetVisibility(false);
 
 	// Third-person representation visible to the partner through glass and multi-floor views
 	GetMesh()->SetOwnerNoSee(true);
@@ -104,6 +117,23 @@ void AATPlayerBase::LookInput(const FInputActionValue& Value)
 	DoAim(LookAxisVector.X, LookAxisVector.Y);
 }
 
+void AATPlayerBase::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		const UWorld* World = GetWorld();
+		const FString MapName = World ? World->GetMapName() : FString();
+		if (MapName.Contains(TEXT("Ch03")) && GetPlayerRole() == EATPlayerRole::Eiren)
+		{
+			SetLanternEnabledAuthority(true);
+		}
+	}
+
+	OnRep_LanternEnabled();
+}
+
 void AATPlayerBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UWorld* World = GetWorld())
@@ -121,6 +151,10 @@ void AATPlayerBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AATPlayerBase, LedgeHangStartServerTime);
 	DOREPLIFETIME(AATPlayerBase, LedgeMaxStaminaSeconds);
 	DOREPLIFETIME(AATPlayerBase, LedgeAnchorLocation);
+	DOREPLIFETIME(AATPlayerBase, bLanternEnabled);
+	DOREPLIFETIME(AATPlayerBase, bInSteamTrap);
+	DOREPLIFETIME(AATPlayerBase, SteamTrapStartServerTime);
+	DOREPLIFETIME(AATPlayerBase, SteamTrapMaxSeconds);
 }
 
 void AATPlayerBase::PossessedBy(AController* NewController)
@@ -246,7 +280,73 @@ void AATPlayerBase::Server_ReleaseLedge_Implementation()
 
 void AATPlayerBase::OnRep_IsHangingOnLedge()
 {
-	if (!bIsHangingOnLedge && FirstPersonCamera)
+	if (!bIsHangingOnLedge && !bInSteamTrap && FirstPersonCamera)
+	{
+		FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
+		FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+}
+
+void AATPlayerBase::SetLanternEnabledAuthority(bool bEnable)
+{
+	if (!HasAuthority() || bLanternEnabled == bEnable)
+	{
+		return;
+	}
+
+	bLanternEnabled = bEnable;
+	OnRep_LanternEnabled();
+}
+
+void AATPlayerBase::ToggleLantern()
+{
+	if (!IsLocallyControlled())
+	{
+		return;
+	}
+
+	Server_ToggleLantern();
+}
+
+void AATPlayerBase::Server_ToggleLantern_Implementation()
+{
+	SetLanternEnabledAuthority(!bLanternEnabled);
+}
+
+void AATPlayerBase::OnRep_LanternEnabled()
+{
+	if (LanternLight)
+	{
+		LanternLight->SetVisibility(bLanternEnabled);
+	}
+}
+
+void AATPlayerBase::SetSteamTrapTensionAuthority(bool bActive, float MaxSeconds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (bActive && MaxSeconds > 0.0f)
+	{
+		SteamTrapMaxSeconds = MaxSeconds;
+	}
+
+	const UWorld* World = GetWorld();
+	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+
+	bInSteamTrap = bActive;
+	SteamTrapStartServerTime = bActive
+		? (GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0))
+		: -1.0;
+
+	OnRep_InSteamTrap();
+}
+
+void AATPlayerBase::OnRep_InSteamTrap()
+{
+	if (!bInSteamTrap && !bIsHangingOnLedge && FirstPersonCamera)
 	{
 		FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
 		FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
@@ -277,6 +377,33 @@ void AATPlayerBase::Tick(float DeltaTime)
 		{
 			LastStrainSoundLocalTime = TimeSec;
 			UGameplayStatics::PlaySound2D(this, LedgeStrainSound, FMath::Lerp(0.45f, 1.0f, Fatigue));
+		}
+	}
+	else if (bInSteamTrap && IsLocallyControlled() && FirstPersonCamera)
+	{
+		const UWorld* World = GetWorld();
+		const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+		const double Now = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
+		const double Elapsed = (SteamTrapStartServerTime >= 0.0) ? FMath::Max(0.0, Now - SteamTrapStartServerTime) : 0.0;
+		const float SafeMax = FMath::Max(1.0f, SteamTrapMaxSeconds);
+		const float Fatigue = FMath::Clamp(static_cast<float>(Elapsed / static_cast<double>(SafeMax)), 0.0f, 1.0f);
+
+		const float PitchAmp = FMath::Lerp(0.20f, 2.20f, Fatigue);
+		const float RollAmp = FMath::Lerp(0.15f, 1.80f, Fatigue);
+		const double TimeSec = World ? World->GetTimeSeconds() : 0.0;
+
+		const float PitchDeg = FMath::Sin(TimeSec * 11.5) * PitchAmp;
+		const float RollDeg = FMath::Cos(TimeSec * 15.0) * RollAmp;
+		const float SwayY = FMath::Sin(TimeSec * 9.0) * FMath::Lerp(0.25f, 1.6f, Fatigue);
+
+		FirstPersonCamera->SetRelativeLocation(FVector(0.0f, SwayY, 64.0f));
+		FirstPersonCamera->SetRelativeRotation(FRotator(PitchDeg, 0.0f, RollDeg));
+
+		const float PulseInterval = FMath::Lerp(2.2f, 0.50f, Fatigue);
+		if (SteamTrapPulseSound && (TimeSec - LastSteamPulseLocalTime) >= PulseInterval)
+		{
+			LastSteamPulseLocalTime = TimeSec;
+			UGameplayStatics::PlaySound2D(this, SteamTrapPulseSound, FMath::Lerp(0.40f, 1.0f, Fatigue));
 		}
 	}
 }

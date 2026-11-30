@@ -10,6 +10,7 @@
 class UCameraComponent;
 class UInputAction;
 class USoundBase;
+class USpotLightComponent;
 class UATInteractionComponent;
 class UATNotebookComponent;
 class UATWalkieTalkieComponent;
@@ -23,6 +24,7 @@ class MYPROJECT_API AATPlayerBase : public ACharacter
 public:
 	AATPlayerBase();
 
+	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void PossessedBy(AController* NewController) override;
@@ -45,8 +47,26 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|LedgeHang")
 	float GetLedgeRemainingRatio() const;
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Lantern")
+	void SetLanternEnabledAuthority(bool bEnable);
+
+	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Lantern")
+	void ToggleLantern();
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Lantern")
+	bool IsLanternEnabled() const { return bLanternEnabled; }
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|SteamTrap")
+	void SetSteamTrapTensionAuthority(bool bActive, float MaxSeconds = 22.0f);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|SteamTrap")
+	bool IsInSteamTrap() const { return bInSteamTrap; }
+
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Components")
 	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Components")
+	USpotLightComponent* GetLanternLight() const { return LanternLight; }
 
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Components")
 	UATInteractionComponent* GetInteractionComponent() const { return InteractionComponent; }
@@ -70,8 +90,17 @@ protected:
 	UFUNCTION()
 	void OnRep_IsHangingOnLedge();
 
+	UFUNCTION()
+	void OnRep_LanternEnabled();
+
+	UFUNCTION()
+	void OnRep_InSteamTrap();
+
 	UFUNCTION(Server, Reliable)
 	void Server_ReleaseLedge();
+
+	UFUNCTION(Server, Reliable)
+	void Server_ToggleLantern();
 
 	void OnLedgeStaminaExhausted();
 
@@ -82,6 +111,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
+	TObjectPtr<USpotLightComponent> LanternLight;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
 	TObjectPtr<UATInteractionComponent> InteractionComponent;
@@ -128,7 +160,23 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> LedgeStrainSound;
 
+	UPROPERTY(ReplicatedUsing = OnRep_LanternEnabled, BlueprintReadOnly, Category = "ApartTogether|Lantern")
+	bool bLanternEnabled = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_InSteamTrap, BlueprintReadOnly, Category = "ApartTogether|SteamTrap")
+	bool bInSteamTrap = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|SteamTrap")
+	double SteamTrapStartServerTime = -1.0;
+
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadWrite, Category = "ApartTogether|SteamTrap")
+	float SteamTrapMaxSeconds = 22.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
+	TObjectPtr<USoundBase> SteamTrapPulseSound;
+
 private:
 	FTimerHandle LedgeExhaustionTimerHandle;
 	double LastStrainSoundLocalTime = -10.0;
+	double LastSteamPulseLocalTime = -10.0;
 };

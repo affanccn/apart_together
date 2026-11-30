@@ -40,6 +40,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Progression")
 	void RequestTravelToChapter2();
 
+	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Progression")
+	void RequestTravelToChapter3();
+
+	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Progression")
+	void RequestTravelToNextChapter();
+
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
 	FOnNotebookToggleRequested OnNotebookToggleRequested;
 
@@ -60,6 +66,7 @@ protected:
 	void OnWalkiePressed();
 	void OnWalkieReleased();
 	void OnNotebookPressed();
+	void OnLanternTogglePressed();
 	void OnDebugSwitchRolePressed();
 
 	void BindActivePawnComponents(APawn* NewPawn);
@@ -79,6 +86,12 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void Server_RequestTravelToChapter2();
+
+	UFUNCTION(Server, Reliable)
+	void Server_RequestTravelToChapter3();
+
+	UFUNCTION(Server, Reliable)
+	void Server_RequestTravelToNextChapter();
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
 	TArray<TObjectPtr<UInputMappingContext>> DefaultMappingContexts;

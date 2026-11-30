@@ -235,6 +235,8 @@ void AATPlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::J, IE_Pressed, this, &AATPlayerController::OnNotebookPressed);
 	}
 
+	InputComponent->BindKey(EKeys::F, IE_Pressed, this, &AATPlayerController::OnLanternTogglePressed);
+
 #if !UE_BUILD_SHIPPING
 	if (EnhancedInput && DebugSwitchRoleAction)
 	{
@@ -299,6 +301,17 @@ void AATPlayerController::OnNotebookPressed()
 	OnNotebookToggleRequested.Broadcast();
 }
 
+void AATPlayerController::OnLanternTogglePressed()
+{
+	if (AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
+	{
+		if (PlayerBase->HasNotebookAccess())
+		{
+			PlayerBase->ToggleLantern();
+		}
+	}
+}
+
 void AATPlayerController::OnDebugSwitchRolePressed()
 {
 #if !UE_BUILD_SHIPPING
@@ -337,6 +350,44 @@ void AATPlayerController::Server_RequestTravelToChapter2_Implementation()
 		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
 		{
 			ATGM->TravelToChapter2Authority();
+		}
+	}
+}
+
+void AATPlayerController::RequestTravelToChapter3()
+{
+	if (IsLocalController())
+	{
+		Server_RequestTravelToChapter3();
+	}
+}
+
+void AATPlayerController::Server_RequestTravelToChapter3_Implementation()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapter3Authority();
+		}
+	}
+}
+
+void AATPlayerController::RequestTravelToNextChapter()
+{
+	if (IsLocalController())
+	{
+		Server_RequestTravelToNextChapter();
+	}
+}
+
+void AATPlayerController::Server_RequestTravelToNextChapter_Implementation()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToNextChapterAuthority();
 		}
 	}
 }

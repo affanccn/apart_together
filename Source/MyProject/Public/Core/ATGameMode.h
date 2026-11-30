@@ -29,6 +29,12 @@ public:
 	void TravelToChapter2Authority();
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void TravelToChapter3Authority();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void TravelToNextChapterAuthority();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
 	void HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer);
 
 protected:
@@ -49,6 +55,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	FString Chapter2MapPath = TEXT("/Game/ApartTogether/Levels/Ch02_GearHall/Lvl_Ch02_GearHall");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	FString Chapter3MapPath = TEXT("/Game/ApartTogether/Levels/Ch03_Labyrinth/Lvl_Ch03_Labyrinth");
 
 private:
 	bool bTravelInProgress = false;

@@ -9,6 +9,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "Levels/Ch02/ATCollapsibleBridge.h"
+#include "Levels/Ch03/ATSteamTrapRoom.h"
 #include "MyProject.h"
 
 AATGameMode::AATGameMode()
@@ -218,6 +219,41 @@ void AATGameMode::TravelToChapter2Authority()
 	}
 }
 
+void AATGameMode::TravelToChapter3Authority()
+{
+	if (bTravelInProgress || Chapter3MapPath.IsEmpty())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		bTravelInProgress = true;
+		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter3MapPath);
+		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter3Authority: ServerTravel -> %s"), *TravelURL);
+		World->ServerTravel(TravelURL, false);
+	}
+}
+
+void AATGameMode::TravelToNextChapterAuthority()
+{
+	const UWorld* World = GetWorld();
+	const AATGameState* ATGS = World ? World->GetGameState<AATGameState>() : nullptr;
+	if (!ATGS)
+	{
+		return;
+	}
+
+	if (ATGS->GetChapter2Stage() == EATChapter2Stage::Chapter2Complete)
+	{
+		TravelToChapter3Authority();
+	}
+	else if (ATGS->GetChapter1Stage() == EATChapter1Stage::Chapter1Complete)
+	{
+		TravelToChapter2Authority();
+	}
+}
+
 void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 {
 	UWorld* World = GetWorld();
@@ -227,6 +263,7 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 	}
 
 	FallenPlayer->ForceExitLedgeHangAuthority(false);
+	FallenPlayer->SetSteamTrapTensionAuthority(false, 0.0f);
 
 	if (UCharacterMovementComponent* CMC = FallenPlayer->GetCharacterMovement())
 	{
@@ -266,6 +303,14 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 		if (AATCollapsibleBridge* Bridge = *It)
 		{
 			Bridge->ResetBridgeAuthority();
+		}
+	}
+
+	for (TActorIterator<AATSteamTrapRoom> It(World); It; ++It)
+	{
+		if (AATSteamTrapRoom* TrapRoom = *It)
+		{
+			TrapRoom->ResetTrapAuthority();
 		}
 	}
 }

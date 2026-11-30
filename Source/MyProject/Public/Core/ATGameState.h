@@ -9,6 +9,7 @@
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnChapter1StageChanged, EATChapter1Stage, NewStage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnChapter2StageChanged, EATChapter2Stage, NewStage);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnChapter3StageChanged, EATChapter3Stage, NewStage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRadioSignalBroadcast, const FATWalkieSignal&, Signal);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnDialogueBroadcast, const FText&, SpeakerName, const FText&, DialogueLine, float, Duration);
 
@@ -35,6 +36,12 @@ public:
 	EATChapter2Stage GetChapter2Stage() const { return Chapter2Stage; }
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void SetChapter3Stage(EATChapter3Stage NewStage);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
+	EATChapter3Stage GetChapter3Stage() const { return Chapter3Stage; }
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
 	void SetCheckpointAuthority(FName InTag, const FVector& InLocation, const FRotator& InRotation);
 
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
@@ -58,6 +65,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Progression")
 	FOnChapter2StageChanged OnChapter2StageChanged;
 
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Progression")
+	FOnChapter3StageChanged OnChapter3StageChanged;
+
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Walkie")
 	FOnRadioSignalBroadcast OnRadioSignalBroadcast;
 
@@ -71,11 +81,17 @@ protected:
 	UFUNCTION()
 	void OnRep_Chapter2Stage();
 
+	UFUNCTION()
+	void OnRep_Chapter3Stage();
+
 	UPROPERTY(ReplicatedUsing = OnRep_Chapter1Stage, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	EATChapter1Stage Chapter1Stage = EATChapter1Stage::Awakening;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Chapter2Stage, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	EATChapter2Stage Chapter2Stage = EATChapter2Stage::Intro;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Chapter3Stage, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	EATChapter3Stage Chapter3Stage = EATChapter3Stage::Intro;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	bool bHasActiveCheckpoint = false;

@@ -1,0 +1,251 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Levels/Ch03/ATSteamTrapRoom.h"
+#include "Characters/ATPlayerBase.h"
+#include "Components/BoxComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
+#include "Core/ATGameMode.h"
+#include "Core/ATGameState.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
+
+AATSteamTrapRoom::AATSteamTrapRoom()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	bReplicates = true;
+
+	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+	SetRootComponent(SceneRoot);
+
+	TrapTriggerBox = CreateDefaultSubobject<UBoxComponent>(TEXT("TrapTriggerBox"));
+	TrapTriggerBox->SetupAttachment(SceneRoot);
+	TrapTriggerBox->SetBoxExtent(FVector(180.0f, 180.0f, 140.0f));
+	TrapTriggerBox->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+
+	EntryDoorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("EntryDoorMesh"));
+	EntryDoorMesh->SetupAttachment(SceneRoot);
+	EntryDoorMesh->SetRelativeLocation(FVector(-190.0f, 0.0f, 120.0f));
+	EntryDoorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	EntryDoorMesh->SetVisibility(false);
+
+	ExitDoorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ExitDoorMesh"));
+	ExitDoorMesh->SetupAttachment(SceneRoot);
+	ExitDoorMesh->SetRelativeLocation(FVector(190.0f, 0.0f, 120.0f));
+	ExitDoorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ExitDoorMesh->SetVisibility(false);
+
+	ChamberCodeText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("ChamberCodeText"));
+	ChamberCodeText->SetupAttachment(SceneRoot);
+	ChamberCodeText->SetRelativeLocation(FVector(0.0f, 0.0f, 190.0f));
+	ChamberCodeText->SetRelativeRotation(FRotator(0.0f, 180.0f, 0.0f));
+	ChamberCodeText->SetHorizontalAlignment(EHTA_Center);
+	ChamberCodeText->SetVerticalAlignment(EVRTA_TextCenter);
+	ChamberCodeText->SetWorldSize(24.0f);
+	ChamberCodeText->SetTextRenderColor(FColor(240, 185, 70, 255));
+}
+
+void AATSteamTrapRoom::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	RefreshTrapVisuals();
+}
+
+void AATSteamTrapRoom::BeginPlay()
+{
+	Super::BeginPlay();
+	RefreshTrapVisuals();
+
+	if (TrapTriggerBox)
+	{
+		TrapTriggerBox->OnComponentBeginOverlap.AddDynamic(this, &AATSteamTrapRoom::OnTrapTriggerBeginOverlap);
+	}
+}
+
+void AATSteamTrapRoom::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SurvivalTimerHandle);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AATSteamTrapRoom::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AATSteamTrapRoom, TrapState);
+	DOREPLIFETIME(AATSteamTrapRoom, TrapStartServerTime);
+}
+
+void AATSteamTrapRoom::OnTrapTriggerBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
+	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	if (!HasAuthority() || TrapState != EATSteamTrapState::Armed)
+	{
+		return;
+	}
+
+	AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(OtherActor);
+	if (!PlayerCharacter || PlayerCharacter->GetPlayerRole() != EATPlayerRole::Eiren)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+
+	TrappedEiren = PlayerCharacter;
+	TrapState = EATSteamTrapState::Active;
+	TrapStartServerTime = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
+	OnRep_TrapState();
+
+	PlayerCharacter->SetSteamTrapTensionAuthority(true, SurvivalSeconds);
+
+	if (GS)
+	{
+		GS->SetChapter3Stage(EATChapter3Stage::SteamTrapActive);
+		const FText Line = FText::Format(
+			FText::FromString(TEXT("Kap\u0131lar kapand\u0131! Oda s\u0131cak buharla doluyor \u2014 B\u00F6lme {0}! Kael, tahliye valfini kapat!")),
+			FText::FromName(ChamberCode));
+		GS->Multicast_BroadcastDialogue(FText::FromString(TEXT("EIREN")), Line, 5.5f);
+	}
+
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(SurvivalTimerHandle);
+		World->GetTimerManager().SetTimer(
+			SurvivalTimerHandle,
+			this,
+			&AATSteamTrapRoom::OnSurvivalTimerExpired,
+			FMath::Max(1.0f, SurvivalSeconds),
+			false);
+	}
+}
+
+void AATSteamTrapRoom::DisarmAuthority()
+{
+	if (!HasAuthority() || TrapState != EATSteamTrapState::Active)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(SurvivalTimerHandle);
+	}
+
+	if (AATPlayerBase* Eiren = TrappedEiren.Get())
+	{
+		Eiren->SetSteamTrapTensionAuthority(false, 0.0f);
+	}
+	TrappedEiren.Reset();
+
+	TrapState = EATSteamTrapState::Disarmed;
+	TrapStartServerTime = -1.0;
+	OnRep_TrapState();
+
+	if (AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr)
+	{
+		GS->SetChapter3Stage(EATChapter3Stage::MazeNavigation);
+		GS->Multicast_BroadcastDialogue(
+			FText::FromString(TEXT("KAEL")),
+			FText::FromString(TEXT("Tahliye a\u00E7\u0131ld\u0131! Buhar \u00E7ekiliyor, ge\u00E7ebilirsin!")),
+			4.5f);
+	}
+}
+
+void AATSteamTrapRoom::ResetTrapAuthority()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(SurvivalTimerHandle);
+	}
+
+	if (AATPlayerBase* Eiren = TrappedEiren.Get())
+	{
+		Eiren->SetSteamTrapTensionAuthority(false, 0.0f);
+	}
+	TrappedEiren.Reset();
+
+	TrapState = EATSteamTrapState::Armed;
+	TrapStartServerTime = -1.0;
+	OnRep_TrapState();
+}
+
+void AATSteamTrapRoom::OnSurvivalTimerExpired()
+{
+	if (!HasAuthority() || TrapState != EATSteamTrapState::Active)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	AATPlayerBase* Eiren = TrappedEiren.Get();
+	if (World && Eiren)
+	{
+		if (AATGameState* GS = World->GetGameState<AATGameState>())
+		{
+			GS->Multicast_BroadcastDialogue(
+				FText::FromString(TEXT("EIREN")),
+				FText::FromString(TEXT("Buhar \u00E7ok yo\u011Fun\u2026 nefes alam\u0131yorum!")),
+				3.5f);
+		}
+
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->HandlePlayerFallRespawn(Eiren);
+			return;
+		}
+	}
+
+	ResetTrapAuthority();
+}
+
+void AATSteamTrapRoom::OnRep_TrapState()
+{
+	RefreshTrapVisuals();
+
+	if (TrapState == EATSteamTrapState::Active && DoorSlamSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, DoorSlamSound, GetActorLocation());
+	}
+	else if (TrapState == EATSteamTrapState::Disarmed && VentReleaseSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, VentReleaseSound, GetActorLocation());
+	}
+}
+
+void AATSteamTrapRoom::RefreshTrapVisuals()
+{
+	const bool bDoorsClosed = (TrapState == EATSteamTrapState::Active);
+
+	if (EntryDoorMesh)
+	{
+		EntryDoorMesh->SetCollisionEnabled(bDoorsClosed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		EntryDoorMesh->SetVisibility(bDoorsClosed);
+	}
+
+	if (ExitDoorMesh)
+	{
+		ExitDoorMesh->SetCollisionEnabled(bDoorsClosed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		ExitDoorMesh->SetVisibility(bDoorsClosed);
+	}
+
+	if (ChamberCodeText)
+	{
+		const FString Display = FString::Printf(TEXT("BOLME %s"), *ChamberCode.ToString());
+		ChamberCodeText->SetText(FText::FromString(Display));
+	}
+}

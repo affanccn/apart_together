@@ -64,6 +64,22 @@ void AATRailCabin::OnAutoTravelToChapter2Timer()
 	}
 }
 
+void AATRailCabin::OnAutoTravelToChapter3Timer()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapter3Authority();
+		}
+	}
+}
+
 void AATRailCabin::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -152,6 +168,28 @@ void AATRailCabin::Tick(float DeltaTime)
 				AuthGS->Multicast_BroadcastDialogue(
 					FText::FromString(TEXT("B\u00D6L\u00DCM 2 TAMAMLANDI")),
 					FText::FromString(TEXT("Dikey roller yer de\u011Fi\u015Ftirdi. Eiren labirente, Kael kontrol odas\u0131na ula\u015Ft\u0131.")),
+					6.0f);
+			}
+
+			if (bAutoTravelToChapter3AfterComplete && World)
+			{
+				World->GetTimerManager().SetTimer(
+					AutoTravelTimerHandle,
+					this,
+					&AATRailCabin::OnAutoTravelToChapter3Timer,
+					FMath::Max(1.0f, AutoTravelDelaySeconds),
+					false);
+			}
+		}
+
+		if (HasAuthority() && bTriggersChapter3Complete)
+		{
+			if (AATGameState* AuthGS = World ? World->GetGameState<AATGameState>() : nullptr)
+			{
+				AuthGS->SetChapter3Stage(EATChapter3Stage::Chapter3Complete);
+				AuthGS->Multicast_BroadcastDialogue(
+					FText::FromString(TEXT("B\u00D6L\u00DCM 3 TAMAMLANDI")),
+					FText::FromString(TEXT("Eiren d\u0131\u015F surlara, Kael makine dairesine ta\u015F\u0131nd\u0131. Kale sizi yeniden ay\u0131rd\u0131.")),
 					6.0f);
 			}
 		}

@@ -75,11 +75,18 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Cabin")
 	bool bTriggersChapter2Complete = false;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	bool bAutoTravelToChapter3AfterComplete = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	bool bTriggersChapter3Complete = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> CabinMoveSound;
 
 private:
 	void OnAutoTravelToChapter2Timer();
+	void OnAutoTravelToChapter3Timer();
 
 	bool bReachedDestination = false;
 	FTimerHandle AutoTravelTimerHandle;
