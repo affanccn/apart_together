@@ -1,0 +1,73 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ATTypes.generated.h"
+
+UENUM(BlueprintType)
+enum class EATPlayerRole : uint8
+{
+	None UMETA(DisplayName = "None"),
+	Eiren UMETA(DisplayName = "Eiren"),
+	Kael UMETA(DisplayName = "Kael")
+};
+
+UENUM(BlueprintType)
+enum class EATChapter1Stage : uint8
+{
+	Awakening UMETA(DisplayName = "Awakening"),
+	CellsUnlocked UMETA(DisplayName = "Cells Unlocked"),
+	GlassEncounter UMETA(DisplayName = "Glass Encounter"),
+	CabinsSeparated UMETA(DisplayName = "Cabins Separated"),
+	Chapter1Complete UMETA(DisplayName = "Chapter 1 Complete")
+};
+
+UENUM(BlueprintType)
+enum class EATSymbolId : uint8
+{
+	None UMETA(DisplayName = "None"),
+	Gear UMETA(DisplayName = "Gear (Disli)"),
+	Steam UMETA(DisplayName = "Steam (Buhar)"),
+	Scale UMETA(DisplayName = "Scale (Terazi)"),
+	Key UMETA(DisplayName = "Key (Anahtar)")
+};
+
+USTRUCT(BlueprintType)
+struct MYPROJECT_API FATNotebookEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Notebook")
+	FName EntryId = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Notebook")
+	FText Title;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Notebook")
+	FText Description;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Notebook")
+	EATSymbolId RelatedSymbol = EATSymbolId::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Notebook")
+	int32 SequenceIndex = -1;
+};
+
+USTRUCT(BlueprintType)
+struct MYPROJECT_API FATWalkieSignal
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Walkie")
+	EATPlayerRole SenderRole = EATPlayerRole::None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Walkie")
+	FName SignalTag = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Walkie")
+	FText MessageText;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Walkie")
+	double ServerTimestamp = 0.0;
+};

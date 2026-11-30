@@ -1,0 +1,164 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
+#include "Systems/WalkieTalkie/ATVoiceBackend.h"
+#include "Core/ATGameState.h"
+#include "Core/ATPlayerState.h"
+#include "Engine/World.h"
+#include "GameFramework/Pawn.h"
+#include "Net/UnrealNetwork.h"
+#include "MyProject.h"
+
+UATWalkieTalkieComponent::UATWalkieTalkieComponent()
+{
+	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+	VoiceBackendClass = UATPlaceholderVoiceBackend::StaticClass();
+}
+
+void UATWalkieTalkieComponent::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (!VoiceBackendObject && VoiceBackendClass && VoiceBackendClass->ImplementsInterface(UATVoiceBackend::StaticClass()))
+	{
+		UObject* NewBackend = NewObject<UObject>(this, VoiceBackendClass);
+		SetVoiceBackend(NewBackend);
+	}
+}
+
+void UATWalkieTalkieComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(UATWalkieTalkieComponent, bIsTransmitting);
+}
+
+void UATWalkieTalkieComponent::SetVoiceBackend(UObject* NewBackend)
+{
+	if (!NewBackend || !NewBackend->Implements<UATVoiceBackend>())
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("SetVoiceBackend rejected: object does not implement UATVoiceBackend."));
+		return;
+	}
+
+	VoiceBackendObject = NewBackend;
+	if (IATVoiceBackend* Backend = GetVoiceBackendInterface())
+	{
+		Backend->InitializeVoice(this);
+		Backend->SetChannelId(DefaultChannelId);
+	}
+}
+
+IATVoiceBackend* UATWalkieTalkieComponent::GetVoiceBackendInterface() const
+{
+	return Cast<IATVoiceBackend>(VoiceBackendObject.Get());
+}
+
+FName UATWalkieTalkieComponent::GetActiveBackendName() const
+{
+	if (const IATVoiceBackend* Backend = GetVoiceBackendInterface())
+	{
+		return Backend->GetBackendName();
+	}
+	return NAME_None;
+}
+
+void UATWalkieTalkieComponent::StartTransmit()
+{
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (!OwnerPawn || !OwnerPawn->IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (IATVoiceBackend* Backend = GetVoiceBackendInterface())
+	{
+		Backend->StartCapture();
+	}
+
+	if (!bIsTransmitting)
+	{
+		Server_SetTransmitting(true);
+	}
+}
+
+void UATWalkieTalkieComponent::StopTransmit()
+{
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (!OwnerPawn || !OwnerPawn->IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (IATVoiceBackend* Backend = GetVoiceBackendInterface())
+	{
+		Backend->StopCapture();
+	}
+
+	if (bIsTransmitting)
+	{
+		Server_SetTransmitting(false);
+	}
+}
+
+void UATWalkieTalkieComponent::Server_SetTransmitting_Implementation(bool bNewTransmitting)
+{
+	if (bIsTransmitting == bNewTransmitting)
+	{
+		return;
+	}
+
+	bIsTransmitting = bNewTransmitting;
+
+	if (const APawn* OwnerPawn = Cast<APawn>(GetOwner()))
+	{
+		if (AATPlayerState* ATPS = OwnerPawn->GetPlayerState<AATPlayerState>())
+		{
+			ATPS->SetIsTalkingOnRadio(bIsTransmitting);
+		}
+	}
+
+	OnRep_IsTransmitting();
+}
+
+void UATWalkieTalkieComponent::OnRep_IsTransmitting()
+{
+	OnTransmittingChanged.Broadcast(bIsTransmitting);
+}
+
+void UATWalkieTalkieComponent::SendRadioSignal(FName SignalTag, const FText& MessageText)
+{
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (!OwnerPawn || !OwnerPawn->IsLocallyControlled())
+	{
+		return;
+	}
+
+	Server_SendRadioSignal(SignalTag, MessageText);
+}
+
+void UATWalkieTalkieComponent::Server_SendRadioSignal_Implementation(FName SignalTag, const FText& MessageText)
+{
+	UWorld* World = GetWorld();
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (!World || !OwnerPawn)
+	{
+		return;
+	}
+
+	AATGameState* ATGS = World->GetGameState<AATGameState>();
+	const AATPlayerState* ATPS = OwnerPawn->GetPlayerState<AATPlayerState>();
+	if (!ATGS)
+	{
+		return;
+	}
+
+	FATWalkieSignal Signal;
+	Signal.SenderRole = ATPS ? ATPS->GetPlayerRole() : EATPlayerRole::None;
+	Signal.SignalTag = SignalTag;
+	Signal.MessageText = MessageText;
+	Signal.ServerTimestamp = ATGS->GetServerWorldTimeSeconds();
+
+	ATGS->Multicast_BroadcastRadioSignal(Signal);
+}
