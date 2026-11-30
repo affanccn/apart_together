@@ -14,6 +14,29 @@ void AATPlayerState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 
 	DOREPLIFETIME(AATPlayerState, PlayerRole);
 	DOREPLIFETIME(AATPlayerState, bIsTalkingOnRadio);
+	DOREPLIFETIME_CONDITION(AATPlayerState, SavedNotebookEntries, COND_OwnerOnly);
+}
+
+void AATPlayerState::CopyProperties(APlayerState* PlayerState)
+{
+	Super::CopyProperties(PlayerState);
+
+	if (AATPlayerState* NewATPS = Cast<AATPlayerState>(PlayerState))
+	{
+		NewATPS->PlayerRole = PlayerRole;
+		NewATPS->bIsTalkingOnRadio = bIsTalkingOnRadio;
+		NewATPS->SavedNotebookEntries = SavedNotebookEntries;
+	}
+}
+
+void AATPlayerState::SetSavedNotebookEntriesAuthority(const TArray<FATNotebookEntry>& InEntries)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	SavedNotebookEntries = InEntries;
 }
 
 void AATPlayerState::SetPlayerRole(EATPlayerRole NewRole)

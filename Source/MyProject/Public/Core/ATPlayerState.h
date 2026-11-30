@@ -19,6 +19,7 @@ public:
 	AATPlayerState();
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void CopyProperties(APlayerState* PlayerState) override;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Player")
 	void SetPlayerRole(EATPlayerRole NewRole);
@@ -26,11 +27,17 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Walkie")
 	void SetIsTalkingOnRadio(bool bTalking);
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Notebook")
+	void SetSavedNotebookEntriesAuthority(const TArray<FATNotebookEntry>& InEntries);
+
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Player")
 	EATPlayerRole GetPlayerRole() const { return PlayerRole; }
 
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Walkie")
 	bool IsTalkingOnRadio() const { return bIsTalkingOnRadio; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Notebook")
+	const TArray<FATNotebookEntry>& GetSavedNotebookEntries() const { return SavedNotebookEntries; }
 
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Player")
 	FOnPlayerRoleChanged OnPlayerRoleChanged;
@@ -50,4 +57,7 @@ protected:
 
 	UPROPERTY(ReplicatedUsing = OnRep_IsTalkingOnRadio, BlueprintReadOnly, Category = "ApartTogether|Walkie")
 	bool bIsTalkingOnRadio = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Notebook")
+	TArray<FATNotebookEntry> SavedNotebookEntries;
 };

@@ -72,6 +72,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Lever")
 	float SyncWindowSeconds = 2.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Lever")
+	bool bPlayChapter1SeparationDialogues = true;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> ResistanceSound;
 

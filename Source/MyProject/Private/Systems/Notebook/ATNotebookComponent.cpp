@@ -2,6 +2,7 @@
 
 #include "Systems/Notebook/ATNotebookComponent.h"
 #include "Characters/ATPlayerBase.h"
+#include "Core/ATPlayerState.h"
 #include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "MyProject.h"
@@ -10,6 +11,39 @@ UATNotebookComponent::UATNotebookComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 	SetIsReplicatedByDefault(true);
+}
+
+void UATNotebookComponent::BeginPlay()
+{
+	Super::BeginPlay();
+	SyncFromPlayerStateAuthority();
+}
+
+void UATNotebookComponent::SyncFromPlayerStateAuthority()
+{
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (!OwnerPawn || !OwnerPawn->HasAuthority() || !CanOwnerUseNotebook())
+	{
+		return;
+	}
+
+	if (const AATPlayerState* ATPS = OwnerPawn->GetPlayerState<AATPlayerState>())
+	{
+		bool bChanged = false;
+		for (const FATNotebookEntry& SavedEntry : ATPS->GetSavedNotebookEntries())
+		{
+			if (!SavedEntry.EntryId.IsNone() && !HasEntry(SavedEntry.EntryId))
+			{
+				Entries.Add(SavedEntry);
+				bChanged = true;
+			}
+		}
+
+		if (bChanged)
+		{
+			OnRep_Entries();
+		}
+	}
 }
 
 void UATNotebookComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -68,6 +102,13 @@ bool UATNotebookComponent::AddEntryAuthority(const FATNotebookEntry& NewEntry)
 	}
 
 	Entries.Add(NewEntry);
+	if (const APawn* OwnerPawn = Cast<APawn>(OwnerActor))
+	{
+		if (AATPlayerState* ATPS = OwnerPawn->GetPlayerState<AATPlayerState>())
+		{
+			ATPS->SetSavedNotebookEntriesAuthority(Entries);
+		}
+	}
 	OnRep_Entries();
 	return true;
 }

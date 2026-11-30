@@ -20,6 +20,7 @@ class MYPROJECT_API UATNotebookComponent : public UActorComponent
 public:
 	UATNotebookComponent();
 
+	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Notebook")
@@ -28,6 +29,10 @@ public:
 	/** Authority-only helper for world interactables (e.g. SymbolWall) to record clues on the server. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Notebook")
 	bool AddEntryAuthority(const FATNotebookEntry& NewEntry);
+
+	/** Restores replicated COND_OwnerOnly entries from PlayerState after Seamless Travel / possession. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Notebook")
+	void SyncFromPlayerStateAuthority();
 
 	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Notebook")
 	void ShareEntryOverRadio(FName EntryId);

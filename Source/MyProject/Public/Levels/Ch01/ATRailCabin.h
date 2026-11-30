@@ -22,6 +22,7 @@ public:
 	AATRailCabin();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -65,9 +66,21 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Cabin")
 	bool bTriggersChapter1Complete = false;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	bool bAutoTravelToChapter2AfterComplete = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	float AutoTravelDelaySeconds = 6.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	bool bTriggersChapter2Complete = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> CabinMoveSound;
 
 private:
+	void OnAutoTravelToChapter2Timer();
+
 	bool bReachedDestination = false;
+	FTimerHandle AutoTravelTimerHandle;
 };

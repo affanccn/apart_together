@@ -9,6 +9,7 @@
 
 class UCameraComponent;
 class UInputAction;
+class USoundBase;
 class UATInteractionComponent;
 class UATNotebookComponent;
 class UATWalkieTalkieComponent;
@@ -22,7 +23,27 @@ class MYPROJECT_API AATPlayerBase : public ACharacter
 public:
 	AATPlayerBase();
 
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaTime) override;
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+	virtual void Jump() override;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|LedgeHang")
+	void EnterLedgeHangAuthority(const FVector& AnchorWorldLocation, float CustomMaxStaminaSeconds = -1.0f);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|LedgeHang")
+	void ForceExitLedgeHangAuthority(bool bDroppedByExhaustion);
+
+	UFUNCTION(BlueprintCallable, Category = "ApartTogether|LedgeHang")
+	void RequestReleaseLedge();
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|LedgeHang")
+	bool IsHangingOnLedge() const { return bIsHangingOnLedge; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|LedgeHang")
+	float GetLedgeRemainingRatio() const;
 
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Components")
 	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
@@ -46,6 +67,14 @@ public:
 	bool CanOperateMechanicalPanels() const { return bCanOperateMechanicalPanels; }
 
 protected:
+	UFUNCTION()
+	void OnRep_IsHangingOnLedge();
+
+	UFUNCTION(Server, Reliable)
+	void Server_ReleaseLedge();
+
+	void OnLedgeStaminaExhausted();
+
 	void MoveInput(const FInputActionValue& Value);
 	void LookInput(const FInputActionValue& Value);
 	void DoMove(float Right, float Forward);
@@ -83,4 +112,23 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
 	TObjectPtr<UInputAction> JumpAction;
+
+	UPROPERTY(ReplicatedUsing = OnRep_IsHangingOnLedge, BlueprintReadOnly, Category = "ApartTogether|LedgeHang")
+	bool bIsHangingOnLedge = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|LedgeHang")
+	double LedgeHangStartServerTime = -1.0;
+
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadWrite, Category = "ApartTogether|LedgeHang")
+	float LedgeMaxStaminaSeconds = 25.0f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|LedgeHang")
+	FVector LedgeAnchorLocation = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
+	TObjectPtr<USoundBase> LedgeStrainSound;
+
+private:
+	FTimerHandle LedgeExhaustionTimerHandle;
+	double LastStrainSoundLocalTime = -10.0;
 };

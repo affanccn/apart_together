@@ -1,0 +1,182 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Levels/Ch02/ATRescuePlatform.h"
+#include "Characters/ATPlayerBase.h"
+#include "Components/BoxComponent.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/ATGameState.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Levels/Ch02/ATPressureGauge.h"
+#include "Levels/Ch02/ATSteamValve.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
+
+AATRescuePlatform::AATRescuePlatform()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+	SetReplicateMovement(false);
+
+	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+	SetRootComponent(SceneRoot);
+
+	PlatformMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PlatformMesh"));
+	PlatformMesh->SetupAttachment(SceneRoot);
+	PlatformMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+
+	LandingZone = CreateDefaultSubobject<UBoxComponent>(TEXT("LandingZone"));
+	LandingZone->SetupAttachment(SceneRoot);
+	LandingZone->SetBoxExtent(FVector(140.f, 140.f, 90.f));
+	LandingZone->SetRelativeLocation(FVector(0.f, 0.f, 95.f));
+	LandingZone->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+
+	RequiredLockDirections = { EATLockDirection::Left, EATLockDirection::Right, EATLockDirection::Center };
+}
+
+void AATRescuePlatform::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		StartLocation = GetActorLocation();
+	}
+
+	if (LandingZone)
+	{
+		LandingZone->OnComponentBeginOverlap.AddDynamic(this, &AATRescuePlatform::OnLandingZoneBeginOverlap);
+	}
+}
+
+void AATRescuePlatform::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AATRescuePlatform, bIsMoving);
+	DOREPLIFETIME(AATRescuePlatform, MoveStartServerTime);
+	DOREPLIFETIME(AATRescuePlatform, StartLocation);
+	DOREPLIFETIME(AATRescuePlatform, TargetOffset);
+	DOREPLIFETIME(AATRescuePlatform, MoveSpeed);
+	DOREPLIFETIME(AATRescuePlatform, bRescueCompleted);
+}
+
+void AATRescuePlatform::EvaluateRescueConditionsAuthority()
+{
+	if (!HasAuthority() || bIsMoving || bArrivedAtRescueSpot || bRescueCompleted)
+	{
+		return;
+	}
+
+	if (PressureValve && PressureValve->GetCurrentPressureLevel() != RequiredPressureLevel)
+	{
+		return;
+	}
+
+	if (LockValves.Num() != RequiredLockDirections.Num() || LockValves.IsEmpty())
+	{
+		return;
+	}
+
+	for (int32 Index = 0; Index < LockValves.Num(); ++Index)
+	{
+		const AATSteamValve* Valve = LockValves[Index];
+		if (!Valve || Valve->GetCurrentLockDirection() != RequiredLockDirections[Index])
+		{
+			return;
+		}
+	}
+
+	const UWorld* World = GetWorld();
+	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+	const double ServerTime = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
+
+	StartLocation = GetActorLocation();
+	MoveStartServerTime = ServerTime;
+	bIsMoving = true;
+	OnRep_PlatformMovement();
+
+	if (AATGameState* AuthGS = World ? World->GetGameState<AATGameState>() : nullptr)
+	{
+		AuthGS->Multicast_BroadcastDialogue(
+			FText::FromString(TEXT("KAEL")),
+			FText::FromString(TEXT("Ray kilitleri tamam! Kurtarma platformunu alt\u0131na s\u00FCr\u00FCyorum \u2014 biraz daha dayan!")),
+			4.0f);
+	}
+}
+
+void AATRescuePlatform::OnRep_PlatformMovement()
+{
+	if (bIsMoving && MoveSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, MoveSound, GetActorLocation());
+	}
+}
+
+void AATRescuePlatform::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!bIsMoving || MoveStartServerTime < 0.0)
+	{
+		return;
+	}
+
+	const UWorld* World = GetWorld();
+	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+	const double Now = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : MoveStartServerTime);
+
+	const float Distance = FMath::Max(1.0f, TargetOffset.Size());
+	const float SafeSpeed = FMath::Max(10.0f, MoveSpeed);
+	const double Duration = static_cast<double>(Distance / SafeSpeed);
+	const double RawAlpha = FMath::Clamp((Now - MoveStartServerTime) / Duration, 0.0, 1.0);
+	const float SmoothAlpha = FMath::InterpEaseInOut(0.0f, 1.0f, static_cast<float>(RawAlpha), 2.0f);
+
+	SetActorLocation(StartLocation + TargetOffset * SmoothAlpha, false);
+
+	if (RawAlpha >= 1.0 && !bArrivedAtRescueSpot)
+	{
+		bArrivedAtRescueSpot = true;
+		bIsMoving = false;
+
+		if (ArrivedSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, ArrivedSound, GetActorLocation());
+		}
+
+		if (HasAuthority())
+		{
+			if (AATGameState* AuthGS = World ? World->GetGameState<AATGameState>() : nullptr)
+			{
+				AuthGS->Multicast_BroadcastDialogue(
+					FText::FromString(TEXT("KAEL")),
+					FText::FromString(TEXT("Platform alt\u0131nda! Kendini b\u0131rak [Space / E]!")),
+					4.5f);
+			}
+		}
+	}
+}
+
+void AATRescuePlatform::OnLandingZoneBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
+	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	if (!HasAuthority() || bRescueCompleted || !bArrivedAtRescueSpot)
+	{
+		return;
+	}
+
+	const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(OtherActor);
+	if (PlayerCharacter && PlayerCharacter->GetPlayerRole() == EATPlayerRole::Eiren && !PlayerCharacter->IsHangingOnLedge())
+	{
+		bRescueCompleted = true;
+		if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+		{
+			GS->SetChapter2Stage(EATChapter2Stage::RescueComplete);
+			GS->Multicast_BroadcastDialogue(
+				FText::FromString(TEXT("KAEL")),
+				FText::FromString(TEXT("\u0130\u015Fte bu! Kurtuldun \u2014 kar\u015F\u0131daki \u00E7\u0131k\u0131\u015F kabinine ilerle!")),
+				4.5f);
+		}
+	}
+}

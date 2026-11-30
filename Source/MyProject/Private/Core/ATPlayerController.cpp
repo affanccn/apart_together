@@ -249,8 +249,14 @@ void AATPlayerController::SetupInputComponent()
 
 void AATPlayerController::OnInteractPressed()
 {
-	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
+	if (AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
+		if (PlayerBase->IsHangingOnLedge())
+		{
+			PlayerBase->RequestReleaseLedge();
+			return;
+		}
+
 		if (UATInteractionComponent* InteractionComp = PlayerBase->GetInteractionComponent())
 		{
 			InteractionComp->TryInteract();
@@ -314,4 +320,23 @@ void AATPlayerController::Server_DebugSwitchRole_Implementation()
 		}
 	}
 #endif
+}
+
+void AATPlayerController::RequestTravelToChapter2()
+{
+	if (IsLocalController())
+	{
+		Server_RequestTravelToChapter2();
+	}
+}
+
+void AATPlayerController::Server_RequestTravelToChapter2_Implementation()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapter2Authority();
+		}
+	}
 }

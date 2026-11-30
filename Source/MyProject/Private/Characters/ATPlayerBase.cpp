@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Characters/ATPlayerBase.h"
+#include "Core/ATGameState.h"
 #include "Core/ATPlayerState.h"
 #include "Systems/Interaction/ATInteractionComponent.h"
 #include "Systems/Notebook/ATNotebookComponent.h"
@@ -8,14 +9,20 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "InputAction.h"
 #include "InputActionValue.h"
+#include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
+#include "TimerManager.h"
 #include "MyProject.h"
 
 AATPlayerBase::AATPlayerBase()
 {
+	PrimaryActorTick.bCanEverTick = true;
 	bReplicates = true;
 	SetReplicateMovement(true);
 
@@ -97,8 +104,190 @@ void AATPlayerBase::LookInput(const FInputActionValue& Value)
 	DoAim(LookAxisVector.X, LookAxisVector.Y);
 }
 
+void AATPlayerBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(LedgeExhaustionTimerHandle);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AATPlayerBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AATPlayerBase, bIsHangingOnLedge);
+	DOREPLIFETIME(AATPlayerBase, LedgeHangStartServerTime);
+	DOREPLIFETIME(AATPlayerBase, LedgeMaxStaminaSeconds);
+	DOREPLIFETIME(AATPlayerBase, LedgeAnchorLocation);
+}
+
+void AATPlayerBase::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+
+	if (NotebookComponent)
+	{
+		NotebookComponent->SyncFromPlayerStateAuthority();
+	}
+}
+
+void AATPlayerBase::Jump()
+{
+	if (bIsHangingOnLedge)
+	{
+		RequestReleaseLedge();
+		return;
+	}
+	Super::Jump();
+}
+
+float AATPlayerBase::GetLedgeRemainingRatio() const
+{
+	if (!bIsHangingOnLedge || LedgeHangStartServerTime < 0.0 || LedgeMaxStaminaSeconds <= 0.0f)
+	{
+		return 1.0f;
+	}
+
+	const UWorld* World = GetWorld();
+	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+	const double Now = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : LedgeHangStartServerTime);
+	const double Elapsed = FMath::Max(0.0, Now - LedgeHangStartServerTime);
+	return FMath::Clamp(1.0f - static_cast<float>(Elapsed / static_cast<double>(LedgeMaxStaminaSeconds)), 0.0f, 1.0f);
+}
+
+void AATPlayerBase::EnterLedgeHangAuthority(const FVector& AnchorWorldLocation, float CustomMaxStaminaSeconds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (CustomMaxStaminaSeconds > 0.0f)
+	{
+		LedgeMaxStaminaSeconds = CustomMaxStaminaSeconds;
+	}
+
+	UWorld* World = GetWorld();
+	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+
+	LedgeAnchorLocation = AnchorWorldLocation;
+	LedgeHangStartServerTime = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
+	bIsHangingOnLedge = true;
+
+	SetActorLocation(LedgeAnchorLocation, false, nullptr, ETeleportType::TeleportPhysics);
+	if (UCharacterMovementComponent* CMC = GetCharacterMovement())
+	{
+		CMC->StopMovementImmediately();
+		CMC->SetMovementMode(MOVE_None);
+	}
+
+	if (World)
+	{
+		World->GetTimerManager().ClearTimer(LedgeExhaustionTimerHandle);
+		World->GetTimerManager().SetTimer(
+			LedgeExhaustionTimerHandle,
+			this,
+			&AATPlayerBase::OnLedgeStaminaExhausted,
+			FMath::Max(1.0f, LedgeMaxStaminaSeconds),
+			false);
+	}
+
+	OnRep_IsHangingOnLedge();
+}
+
+void AATPlayerBase::ForceExitLedgeHangAuthority(bool bDroppedByExhaustion)
+{
+	if (!HasAuthority() || !bIsHangingOnLedge)
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(LedgeExhaustionTimerHandle);
+	}
+
+	bIsHangingOnLedge = false;
+	LedgeHangStartServerTime = -1.0;
+
+	if (UCharacterMovementComponent* CMC = GetCharacterMovement())
+	{
+		CMC->SetMovementMode(MOVE_Falling);
+		if (bDroppedByExhaustion)
+		{
+			CMC->Velocity = FVector(0.0f, 0.0f, -200.0f);
+		}
+	}
+
+	OnRep_IsHangingOnLedge();
+}
+
+void AATPlayerBase::OnLedgeStaminaExhausted()
+{
+	ForceExitLedgeHangAuthority(true);
+}
+
+void AATPlayerBase::RequestReleaseLedge()
+{
+	if (!IsLocallyControlled() || !bIsHangingOnLedge)
+	{
+		return;
+	}
+
+	Server_ReleaseLedge();
+}
+
+void AATPlayerBase::Server_ReleaseLedge_Implementation()
+{
+	ForceExitLedgeHangAuthority(false);
+}
+
+void AATPlayerBase::OnRep_IsHangingOnLedge()
+{
+	if (!bIsHangingOnLedge && FirstPersonCamera)
+	{
+		FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
+		FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+}
+
+void AATPlayerBase::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (bIsHangingOnLedge && IsLocallyControlled() && FirstPersonCamera)
+	{
+		const float Remaining = GetLedgeRemainingRatio();
+		const float Fatigue = 1.0f - Remaining;
+		const double TimeSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+
+		const float ShakeAmp = FMath::Lerp(0.35f, 3.2f, Fatigue * Fatigue);
+		const float RollAmp = FMath::Lerp(0.25f, 2.4f, Fatigue);
+		const float OffsetY = FMath::Sin(TimeSec * 23.0) * ShakeAmp;
+		const float OffsetZ = FMath::Cos(TimeSec * 31.0) * (ShakeAmp * 0.75f);
+		const float RollDeg = FMath::Sin(TimeSec * 14.5) * RollAmp;
+
+		FirstPersonCamera->SetRelativeLocation(FVector(0.0f, OffsetY, 64.0f + OffsetZ));
+		FirstPersonCamera->SetRelativeRotation(FRotator(0.0f, 0.0f, RollDeg));
+
+		const float PulseInterval = FMath::Lerp(3.2f, 0.85f, Fatigue);
+		if (LedgeStrainSound && (TimeSec - LastStrainSoundLocalTime) >= PulseInterval)
+		{
+			LastStrainSoundLocalTime = TimeSec;
+			UGameplayStatics::PlaySound2D(this, LedgeStrainSound, FMath::Lerp(0.45f, 1.0f, Fatigue));
+		}
+	}
+}
+
 void AATPlayerBase::DoMove(float Right, float Forward)
 {
+	if (bIsHangingOnLedge)
+	{
+		return;
+	}
+
 	if (GetController())
 	{
 		AddMovementInput(GetActorRightVector(), Right);

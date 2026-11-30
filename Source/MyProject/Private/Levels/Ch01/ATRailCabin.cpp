@@ -3,11 +3,13 @@
 #include "Levels/Ch01/ATRailCabin.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/ATGameMode.h"
 #include "Core/ATGameState.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "TimerManager.h"
 
 AATRailCabin::AATRailCabin()
 {
@@ -34,6 +36,31 @@ void AATRailCabin::BeginPlay()
 	if (HasAuthority())
 	{
 		StartLocation = GetActorLocation();
+	}
+}
+
+void AATRailCabin::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(AutoTravelTimerHandle);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AATRailCabin::OnAutoTravelToChapter2Timer()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapter2Authority();
+		}
 	}
 }
 
@@ -103,6 +130,28 @@ void AATRailCabin::Tick(float DeltaTime)
 				AuthGS->Multicast_BroadcastDialogue(
 					FText::FromString(TEXT("B\u00D6L\u00DCM 1 TAMAMLANDI")),
 					FText::FromString(TEXT("Ayr\u0131 katlara \u00E7ekildiniz. Ba\u011Flant\u0131n\u0131z yaln\u0131zca telsiz.")),
+					6.0f);
+			}
+
+			if (bAutoTravelToChapter2AfterComplete && World)
+			{
+				World->GetTimerManager().SetTimer(
+					AutoTravelTimerHandle,
+					this,
+					&AATRailCabin::OnAutoTravelToChapter2Timer,
+					FMath::Max(1.0f, AutoTravelDelaySeconds),
+					false);
+			}
+		}
+
+		if (HasAuthority() && bTriggersChapter2Complete)
+		{
+			if (AATGameState* AuthGS = World ? World->GetGameState<AATGameState>() : nullptr)
+			{
+				AuthGS->SetChapter2Stage(EATChapter2Stage::Chapter2Complete);
+				AuthGS->Multicast_BroadcastDialogue(
+					FText::FromString(TEXT("B\u00D6L\u00DCM 2 TAMAMLANDI")),
+					FText::FromString(TEXT("Dikey roller yer de\u011Fi\u015Ftirdi. Eiren labirente, Kael kontrol odas\u0131na ula\u015Ft\u0131.")),
 					6.0f);
 			}
 		}

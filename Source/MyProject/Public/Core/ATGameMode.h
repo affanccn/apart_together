@@ -25,6 +25,12 @@ public:
 	/** Development-only solo test role switch (no-op in Shipping or when 2+ players are connected). */
 	void HandleDebugSwitchRole(AATPlayerController* RequestingPC);
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void TravelToChapter2Authority();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer);
+
 protected:
 	EATPlayerRole AssignOrGetRoleForController(AController* Controller);
 	AActor* FindPlayerStartByTag(FName TagName) const;
@@ -40,4 +46,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Spawning")
 	FName KaelSpawnTag = FName("Spawn_Kael");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	FString Chapter2MapPath = TEXT("/Game/ApartTogether/Levels/Ch02_GearHall/Lvl_Ch02_GearHall");
+
+private:
+	bool bTravelInProgress = false;
 };

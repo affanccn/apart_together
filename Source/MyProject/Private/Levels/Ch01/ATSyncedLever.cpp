@@ -108,8 +108,11 @@ void AATSyncedLever::Interact_Implementation(APawn* InstigatorPawn)
 			}
 		}
 
-		World->GetTimerManager().SetTimer(Dialogue1TimerHandle, this, &AATSyncedLever::PlaySeparationLine1, 0.5f, false);
-		World->GetTimerManager().SetTimer(Dialogue2TimerHandle, this, &AATSyncedLever::PlaySeparationLine2, 4.2f, false);
+		if (bPlayChapter1SeparationDialogues)
+		{
+			World->GetTimerManager().SetTimer(Dialogue1TimerHandle, this, &AATSyncedLever::PlaySeparationLine1, 0.5f, false);
+			World->GetTimerManager().SetTimer(Dialogue2TimerHandle, this, &AATSyncedLever::PlaySeparationLine2, 4.2f, false);
+		}
 	}
 	else
 	{

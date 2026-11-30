@@ -24,6 +24,24 @@ enum class EATChapter1Stage : uint8
 };
 
 UENUM(BlueprintType)
+enum class EATChapter2Stage : uint8
+{
+	Intro UMETA(DisplayName = "Intro"),
+	GearBridgePuzzle UMETA(DisplayName = "Gear Bridge Puzzle"),
+	BridgeCollapsed UMETA(DisplayName = "Bridge Collapsed"),
+	RescueComplete UMETA(DisplayName = "Rescue Complete"),
+	Chapter2Complete UMETA(DisplayName = "Chapter 2 Complete")
+};
+
+UENUM(BlueprintType)
+enum class EATLockDirection : uint8
+{
+	Left UMETA(DisplayName = "Left"),
+	Center UMETA(DisplayName = "Center"),
+	Right UMETA(DisplayName = "Right")
+};
+
+UENUM(BlueprintType)
 enum class EATSymbolId : uint8
 {
 	None UMETA(DisplayName = "None"),

@@ -13,6 +13,11 @@ void AATGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AATGameState, Chapter1Stage);
+	DOREPLIFETIME(AATGameState, Chapter2Stage);
+	DOREPLIFETIME(AATGameState, bHasActiveCheckpoint);
+	DOREPLIFETIME(AATGameState, CurrentCheckpointTag);
+	DOREPLIFETIME(AATGameState, CurrentCheckpointLocation);
+	DOREPLIFETIME(AATGameState, CurrentCheckpointRotation);
 }
 
 void AATGameState::SetChapter1Stage(EATChapter1Stage NewStage)
@@ -26,9 +31,38 @@ void AATGameState::SetChapter1Stage(EATChapter1Stage NewStage)
 	OnRep_Chapter1Stage();
 }
 
+void AATGameState::SetChapter2Stage(EATChapter2Stage NewStage)
+{
+	if (!HasAuthority() || Chapter2Stage == NewStage)
+	{
+		return;
+	}
+
+	Chapter2Stage = NewStage;
+	OnRep_Chapter2Stage();
+}
+
+void AATGameState::SetCheckpointAuthority(FName InTag, const FVector& InLocation, const FRotator& InRotation)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	bHasActiveCheckpoint = true;
+	CurrentCheckpointTag = InTag;
+	CurrentCheckpointLocation = InLocation;
+	CurrentCheckpointRotation = InRotation;
+}
+
 void AATGameState::OnRep_Chapter1Stage()
 {
 	OnChapter1StageChanged.Broadcast(Chapter1Stage);
+}
+
+void AATGameState::OnRep_Chapter2Stage()
+{
+	OnChapter2StageChanged.Broadcast(Chapter2Stage);
 }
 
 void AATGameState::Multicast_BroadcastRadioSignal_Implementation(const FATWalkieSignal& Signal)

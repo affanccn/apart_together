@@ -6,11 +6,14 @@
 #include "Core/ATPlayerState.h"
 #include "Characters/ATPlayerBase.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
+#include "Levels/Ch02/ATCollapsibleBridge.h"
 #include "MyProject.h"
 
 AATGameMode::AATGameMode()
 {
+	bUseSeamlessTravel = true;
 	GameStateClass = AATGameState::StaticClass();
 	PlayerStateClass = AATPlayerState::StaticClass();
 	PlayerControllerClass = AATPlayerController::StaticClass();
@@ -197,4 +200,72 @@ void AATGameMode::HandleDebugSwitchRole(AATPlayerController* RequestingPC)
 		UE_LOG(LogApartTogether, Log, TEXT("DebugSwitchRole: Switched solo player to role %d (%s)."), static_cast<int32>(TargetRole), *GetNameSafe(TargetPawn));
 	}
 #endif
+}
+
+void AATGameMode::TravelToChapter2Authority()
+{
+	if (bTravelInProgress || Chapter2MapPath.IsEmpty())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		bTravelInProgress = true;
+		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter2MapPath);
+		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter2Authority: ServerTravel -> %s"), *TravelURL);
+		World->ServerTravel(TravelURL, false);
+	}
+}
+
+void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
+{
+	UWorld* World = GetWorld();
+	if (!World || !FallenPlayer)
+	{
+		return;
+	}
+
+	FallenPlayer->ForceExitLedgeHangAuthority(false);
+
+	if (UCharacterMovementComponent* CMC = FallenPlayer->GetCharacterMovement())
+	{
+		CMC->StopMovementImmediately();
+		CMC->SetMovementMode(MOVE_Walking);
+	}
+
+	FVector TargetLoc = FallenPlayer->GetActorLocation();
+	FRotator TargetRot = FallenPlayer->GetActorRotation();
+
+	const AATGameState* ATGS = World->GetGameState<AATGameState>();
+	const EATPlayerRole PlayerRole = FallenPlayer->GetPlayerRole();
+
+	if (PlayerRole == EATPlayerRole::Eiren && ATGS && ATGS->HasActiveCheckpoint())
+	{
+		TargetLoc = ATGS->GetActiveCheckpointLocation();
+		TargetRot = ATGS->GetActiveCheckpointRotation();
+	}
+	else
+	{
+		const FName DesiredTag = (PlayerRole == EATPlayerRole::Kael) ? KaelSpawnTag : EirenSpawnTag;
+		if (AActor* Start = FindPlayerStartByTag(DesiredTag))
+		{
+			TargetLoc = Start->GetActorLocation();
+			TargetRot = Start->GetActorRotation();
+		}
+	}
+
+	FallenPlayer->TeleportTo(TargetLoc, TargetRot, false, true);
+	if (AController* Ctrl = FallenPlayer->GetController())
+	{
+		Ctrl->SetControlRotation(TargetRot);
+	}
+
+	for (TActorIterator<AATCollapsibleBridge> It(World); It; ++It)
+	{
+		if (AATCollapsibleBridge* Bridge = *It)
+		{
+			Bridge->ResetBridgeAuthority();
+		}
+	}
 }
