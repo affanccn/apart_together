@@ -4,6 +4,7 @@
 #include "Core/ATGameMode.h"
 #include "Characters/ATPlayerBase.h"
 #include "Systems/Interaction/ATInteractionComponent.h"
+#include "Systems/Notebook/ATNotebookComponent.h"
 #include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -44,6 +45,154 @@ void AATPlayerController::BeginPlay()
 
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
+	BindActivePawnComponents(GetPawn());
+}
+
+void AATPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	UnbindActivePawnComponents();
+	Super::EndPlay(EndPlayReason);
+}
+
+void AATPlayerController::OnPossess(APawn* InPawn)
+{
+	Super::OnPossess(InPawn);
+
+	if (IsLocalController())
+	{
+		BindActivePawnComponents(InPawn);
+	}
+}
+
+void AATPlayerController::AcknowledgePossession(APawn* P)
+{
+	Super::AcknowledgePossession(P);
+
+	if (IsLocalController())
+	{
+		BindActivePawnComponents(P);
+	}
+}
+
+void AATPlayerController::OnRep_Pawn()
+{
+	Super::OnRep_Pawn();
+
+	if (IsLocalController())
+	{
+		BindActivePawnComponents(GetPawn());
+	}
+}
+
+void AATPlayerController::RefreshActivePawnUI()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	BindActivePawnComponents(GetPawn());
+}
+
+void AATPlayerController::BindActivePawnComponents(APawn* NewPawn)
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	AATPlayerBase* NewATPlayer = Cast<AATPlayerBase>(NewPawn);
+	if (BoundPawn.Get() != NewATPlayer)
+	{
+		UnbindActivePawnComponents();
+		BoundPawn = NewATPlayer;
+
+		if (NewATPlayer)
+		{
+			if (UATInteractionComponent* IC = NewATPlayer->GetInteractionComponent())
+			{
+				IC->OnFocusedInteractableChanged.AddUniqueDynamic(this, &AATPlayerController::HandleFocusedInteractableChanged);
+			}
+			if (UATWalkieTalkieComponent* WC = NewATPlayer->GetWalkieTalkieComponent())
+			{
+				WC->OnTransmittingChanged.AddUniqueDynamic(this, &AATPlayerController::HandleWalkieTransmittingChanged);
+			}
+			if (UATNotebookComponent* NC = NewATPlayer->GetNotebookComponent())
+			{
+				NC->OnNotebookUpdated.AddUniqueDynamic(this, &AATPlayerController::HandleNotebookUpdated);
+			}
+		}
+	}
+
+	if (NewATPlayer)
+	{
+		OnActiveRoleChanged.Broadcast(NewATPlayer->GetPlayerRole());
+
+		if (const UATInteractionComponent* IC = NewATPlayer->GetInteractionComponent())
+		{
+			OnFocusedPromptUI.Broadcast(IC->GetCurrentFocusedActor(), IC->GetCurrentPrompt());
+		}
+		else
+		{
+			OnFocusedPromptUI.Broadcast(nullptr, FText::GetEmpty());
+		}
+
+		if (const UATWalkieTalkieComponent* WC = NewATPlayer->GetWalkieTalkieComponent())
+		{
+			OnWalkieTransmittingUI.Broadcast(WC->IsTransmitting());
+		}
+		else
+		{
+			OnWalkieTransmittingUI.Broadcast(false);
+		}
+
+		OnNotebookDataUI.Broadcast(NewATPlayer->GetNotebookComponent());
+	}
+	else
+	{
+		OnFocusedPromptUI.Broadcast(nullptr, FText::GetEmpty());
+		OnWalkieTransmittingUI.Broadcast(false);
+		OnNotebookDataUI.Broadcast(nullptr);
+	}
+}
+
+void AATPlayerController::UnbindActivePawnComponents()
+{
+	if (AATPlayerBase* OldPlayer = BoundPawn.Get())
+	{
+		if (UATInteractionComponent* IC = OldPlayer->GetInteractionComponent())
+		{
+			IC->OnFocusedInteractableChanged.RemoveDynamic(this, &AATPlayerController::HandleFocusedInteractableChanged);
+		}
+		if (UATWalkieTalkieComponent* WC = OldPlayer->GetWalkieTalkieComponent())
+		{
+			WC->OnTransmittingChanged.RemoveDynamic(this, &AATPlayerController::HandleWalkieTransmittingChanged);
+		}
+		if (UATNotebookComponent* NC = OldPlayer->GetNotebookComponent())
+		{
+			NC->OnNotebookUpdated.RemoveDynamic(this, &AATPlayerController::HandleNotebookUpdated);
+		}
+	}
+
+	BoundPawn.Reset();
+}
+
+void AATPlayerController::HandleFocusedInteractableChanged(AActor* FocusedActor, const FText& PromptText)
+{
+	OnFocusedPromptUI.Broadcast(FocusedActor, PromptText);
+}
+
+void AATPlayerController::HandleWalkieTransmittingChanged(bool bNewTransmitting)
+{
+	OnWalkieTransmittingUI.Broadcast(bNewTransmitting);
+}
+
+void AATPlayerController::HandleNotebookUpdated()
+{
+	if (const AATPlayerBase* ATPlayer = BoundPawn.Get())
+	{
+		OnNotebookDataUI.Broadcast(ATPlayer->GetNotebookComponent());
+	}
 }
 
 void AATPlayerController::SetupInputComponent()
@@ -111,6 +260,7 @@ void AATPlayerController::OnInteractPressed()
 
 void AATPlayerController::OnWalkiePressed()
 {
+	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Pressed (Pawn=%s)"), *GetNameSafe(GetPawn()));
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
@@ -122,6 +272,7 @@ void AATPlayerController::OnWalkiePressed()
 
 void AATPlayerController::OnWalkieReleased()
 {
+	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Released (Pawn=%s)"), *GetNameSafe(GetPawn()));
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())

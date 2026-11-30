@@ -66,8 +66,12 @@ protected:
 	bool bIsTransmitting = false;
 
 private:
+	void NotifyTransmittingStateChanged(bool bNewState);
+
 	UPROPERTY(Transient)
 	TObjectPtr<UObject> VoiceBackendObject;
+
+	bool bLastNotifiedTransmitting = false;
 
 	IATVoiceBackend* GetVoiceBackendInterface() const;
 };

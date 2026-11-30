@@ -64,6 +64,17 @@ FName UATWalkieTalkieComponent::GetActiveBackendName() const
 	return NAME_None;
 }
 
+void UATWalkieTalkieComponent::NotifyTransmittingStateChanged(bool bNewState)
+{
+	if (bLastNotifiedTransmitting == bNewState)
+	{
+		return;
+	}
+
+	bLastNotifiedTransmitting = bNewState;
+	OnTransmittingChanged.Broadcast(bNewState);
+}
+
 void UATWalkieTalkieComponent::StartTransmit()
 {
 	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
@@ -72,10 +83,14 @@ void UATWalkieTalkieComponent::StartTransmit()
 		return;
 	}
 
+	UE_LOG(LogApartTogether, Log, TEXT("WalkieTalkie: StartTransmit (%s)"), *GetNameSafe(GetOwner()));
+
 	if (IATVoiceBackend* Backend = GetVoiceBackendInterface())
 	{
 		Backend->StartCapture();
 	}
+
+	NotifyTransmittingStateChanged(true);
 
 	if (!bIsTransmitting)
 	{
@@ -91,12 +106,16 @@ void UATWalkieTalkieComponent::StopTransmit()
 		return;
 	}
 
+	UE_LOG(LogApartTogether, Log, TEXT("WalkieTalkie: StopTransmit (%s)"), *GetNameSafe(GetOwner()));
+
 	if (IATVoiceBackend* Backend = GetVoiceBackendInterface())
 	{
 		Backend->StopCapture();
 	}
 
-	if (bIsTransmitting)
+	NotifyTransmittingStateChanged(false);
+
+	if (bIsTransmitting || GetOwner()->GetLocalRole() < ROLE_Authority)
 	{
 		Server_SetTransmitting(false);
 	}
@@ -124,7 +143,7 @@ void UATWalkieTalkieComponent::Server_SetTransmitting_Implementation(bool bNewTr
 
 void UATWalkieTalkieComponent::OnRep_IsTransmitting()
 {
-	OnTransmittingChanged.Broadcast(bIsTransmitting);
+	NotifyTransmittingStateChanged(bIsTransmitting);
 }
 
 void UATWalkieTalkieComponent::SendRadioSignal(FName SignalTag, const FText& MessageText)

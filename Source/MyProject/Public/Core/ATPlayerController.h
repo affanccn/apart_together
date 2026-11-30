@@ -4,12 +4,20 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
+#include "Core/ATTypes.h"
 #include "ATPlayerController.generated.h"
 
+class AActor;
+class AATPlayerBase;
+class UATNotebookComponent;
 class UInputAction;
 class UInputMappingContext;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnNotebookToggleRequested);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnATActiveRoleChanged, EATPlayerRole, NewRole);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnATWalkieTransmittingUI, bool, bIsTransmitting);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnATFocusedPromptUI, AActor*, FocusedActor, const FText&, PromptText);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnATNotebookDataUI, UATNotebookComponent*, NotebookComp);
 
 UCLASS()
 class MYPROJECT_API AATPlayerController : public APlayerController
@@ -20,10 +28,29 @@ public:
 	AATPlayerController();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
+	virtual void OnPossess(APawn* InPawn) override;
+	virtual void AcknowledgePossession(APawn* P) override;
+	virtual void OnRep_Pawn() override;
+
+	UFUNCTION(BlueprintCallable, Category = "ApartTogether|UI")
+	void RefreshActivePawnUI();
 
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
 	FOnNotebookToggleRequested OnNotebookToggleRequested;
+
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
+	FOnATActiveRoleChanged OnActiveRoleChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
+	FOnATWalkieTransmittingUI OnWalkieTransmittingUI;
+
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
+	FOnATFocusedPromptUI OnFocusedPromptUI;
+
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
+	FOnATNotebookDataUI OnNotebookDataUI;
 
 protected:
 	void OnInteractPressed();
@@ -31,6 +58,18 @@ protected:
 	void OnWalkieReleased();
 	void OnNotebookPressed();
 	void OnDebugSwitchRolePressed();
+
+	void BindActivePawnComponents(APawn* NewPawn);
+	void UnbindActivePawnComponents();
+
+	UFUNCTION()
+	void HandleFocusedInteractableChanged(AActor* FocusedActor, const FText& PromptText);
+
+	UFUNCTION()
+	void HandleWalkieTransmittingChanged(bool bNewTransmitting);
+
+	UFUNCTION()
+	void HandleNotebookUpdated();
 
 	UFUNCTION(Server, Reliable)
 	void Server_DebugSwitchRole();
@@ -52,4 +91,5 @@ protected:
 
 private:
 	bool bInputContextsInitialized = false;
+	TWeakObjectPtr<AATPlayerBase> BoundPawn;
 };
