@@ -235,6 +235,22 @@ void AATGameMode::TravelToChapter3Authority()
 	}
 }
 
+void AATGameMode::TravelToChapter4Authority()
+{
+	if (bTravelInProgress || Chapter4MapPath.IsEmpty())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		bTravelInProgress = true;
+		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter4MapPath);
+		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter4Authority: ServerTravel -> %s"), *TravelURL);
+		World->ServerTravel(TravelURL, false);
+	}
+}
+
 void AATGameMode::TravelToNextChapterAuthority()
 {
 	const UWorld* World = GetWorld();
@@ -244,7 +260,11 @@ void AATGameMode::TravelToNextChapterAuthority()
 		return;
 	}
 
-	if (ATGS->GetChapter2Stage() == EATChapter2Stage::Chapter2Complete)
+	if (ATGS->GetChapter3Stage() == EATChapter3Stage::Chapter3Complete)
+	{
+		TravelToChapter4Authority();
+	}
+	else if (ATGS->GetChapter2Stage() == EATChapter2Stage::Chapter2Complete)
 	{
 		TravelToChapter3Authority();
 	}

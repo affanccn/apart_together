@@ -373,6 +373,25 @@ void AATPlayerController::Server_RequestTravelToChapter3_Implementation()
 	}
 }
 
+void AATPlayerController::RequestTravelToChapter4()
+{
+	if (IsLocalController())
+	{
+		Server_RequestTravelToChapter4();
+	}
+}
+
+void AATPlayerController::Server_RequestTravelToChapter4_Implementation()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapter4Authority();
+		}
+	}
+}
+
 void AATPlayerController::RequestTravelToNextChapter()
 {
 	if (IsLocalController())

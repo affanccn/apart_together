@@ -80,6 +80,22 @@ void AATRailCabin::OnAutoTravelToChapter3Timer()
 	}
 }
 
+void AATRailCabin::OnAutoTravelToChapter4Timer()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapter4Authority();
+		}
+	}
+}
+
 void AATRailCabin::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -190,6 +206,28 @@ void AATRailCabin::Tick(float DeltaTime)
 				AuthGS->Multicast_BroadcastDialogue(
 					FText::FromString(TEXT("B\u00D6L\u00DCM 3 TAMAMLANDI")),
 					FText::FromString(TEXT("Eiren d\u0131\u015F surlara, Kael makine dairesine ta\u015F\u0131nd\u0131. Kale sizi yeniden ay\u0131rd\u0131.")),
+					6.0f);
+			}
+
+			if (bAutoTravelToChapter4AfterComplete && World)
+			{
+				World->GetTimerManager().SetTimer(
+					AutoTravelTimerHandle,
+					this,
+					&AATRailCabin::OnAutoTravelToChapter4Timer,
+					FMath::Max(1.0f, AutoTravelDelaySeconds),
+					false);
+			}
+		}
+
+		if (HasAuthority() && bTriggersChapter4Complete)
+		{
+			if (AATGameState* AuthGS = World ? World->GetGameState<AATGameState>() : nullptr)
+			{
+				AuthGS->SetChapter4Stage(EATChapter4Stage::Chapter4Complete);
+				AuthGS->Multicast_BroadcastDialogue(
+					FText::FromString(TEXT("B\u00D6L\u00DCM 4 TAMAMLANDI")),
+					FText::FromString(TEXT("Dev silindir sizi ay\u0131rd\u0131. Eiren \u00FCst halka odaya, Kael alt merkez odaya ula\u015Ft\u0131.")),
 					6.0f);
 			}
 		}

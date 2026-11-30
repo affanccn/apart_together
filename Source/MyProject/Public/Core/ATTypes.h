@@ -44,6 +44,24 @@ enum class EATChapter3Stage : uint8
 };
 
 UENUM(BlueprintType)
+enum class EATChapter4Stage : uint8
+{
+	Intro UMETA(DisplayName = "Intro"),
+	PowerSharing UMETA(DisplayName = "Power Sharing"),
+	TapesDiscovered UMETA(DisplayName = "Tapes Discovered"),
+	FinalSeparation UMETA(DisplayName = "Final Separation"),
+	Chapter4Complete UMETA(DisplayName = "Chapter 4 Complete")
+};
+
+UENUM(BlueprintType)
+enum class EATPowerAllocation : uint8
+{
+	Balanced UMETA(DisplayName = "Balanced"),
+	EirenFull UMETA(DisplayName = "Eiren Full"),
+	KaelFull UMETA(DisplayName = "Kael Full")
+};
+
+UENUM(BlueprintType)
 enum class EATLockDirection : uint8
 {
 	Left UMETA(DisplayName = "Left"),
