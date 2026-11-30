@@ -1,0 +1,86 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Levels/Ch01/ATSyncedDoor.h"
+#include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
+
+AATSyncedDoor::AATSyncedDoor()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+
+	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
+	SetRootComponent(SceneRoot);
+
+	DoorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DoorMesh"));
+	DoorMesh->SetupAttachment(SceneRoot);
+	DoorMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+}
+
+void AATSyncedDoor::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (DoorMesh)
+	{
+		ClosedRelativeLocation = DoorMesh->GetRelativeLocation();
+		if (bIsOpen)
+		{
+			DoorMesh->SetRelativeLocation(ClosedRelativeLocation + OpenRelativeOffset);
+		}
+	}
+}
+
+void AATSyncedDoor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AATSyncedDoor, bIsOpen);
+}
+
+void AATSyncedDoor::SetDoorOpenAuthority(bool bNewOpen)
+{
+	if (!HasAuthority() || bIsOpen == bNewOpen)
+	{
+		return;
+	}
+
+	bIsOpen = bNewOpen;
+	OnRep_IsOpen();
+}
+
+void AATSyncedDoor::OnRep_IsOpen()
+{
+	if (DoorMoveSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, DoorMoveSound, GetActorLocation());
+	}
+}
+
+void AATSyncedDoor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!DoorMesh)
+	{
+		return;
+	}
+
+	const FVector TargetRelativeLocation = bIsOpen
+		? (ClosedRelativeLocation + OpenRelativeOffset)
+		: ClosedRelativeLocation;
+
+	const FVector CurrentRelativeLocation = DoorMesh->GetRelativeLocation();
+	if (!CurrentRelativeLocation.Equals(TargetRelativeLocation, 0.25f))
+	{
+		const FVector NextLocation = FMath::VInterpConstantTo(
+			CurrentRelativeLocation,
+			TargetRelativeLocation,
+			DeltaTime,
+			SlideSpeed);
+		DoorMesh->SetRelativeLocation(NextLocation);
+	}
+}

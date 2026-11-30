@@ -35,3 +35,8 @@ void AATGameState::Multicast_BroadcastRadioSignal_Implementation(const FATWalkie
 {
 	OnRadioSignalBroadcast.Broadcast(Signal);
 }
+
+void AATGameState::Multicast_BroadcastDialogue_Implementation(const FText& SpeakerName, const FText& DialogueLine, float Duration)
+{
+	OnDialogueBroadcast.Broadcast(SpeakerName, DialogueLine, Duration);
+}

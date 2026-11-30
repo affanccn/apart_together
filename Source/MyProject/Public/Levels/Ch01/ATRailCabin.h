@@ -1,0 +1,73 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "ATRailCabin.generated.h"
+
+class USceneComponent;
+class USoundBase;
+class UStaticMeshComponent;
+
+/**
+ * Replicated rail cabin driven deterministically by server start time (MoveStartServerTime) + MoveDirection.
+ */
+UCLASS()
+class MYPROJECT_API AATRailCabin : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AATRailCabin();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Cabin")
+	void StartMovementAuthority(double AuthoritativeStartTime);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Cabin")
+	bool IsCabinMoving() const { return bIsMoving; }
+
+protected:
+	UFUNCTION()
+	void OnRep_MovementState();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
+	TObjectPtr<USceneComponent> SceneRoot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
+	TObjectPtr<UStaticMeshComponent> FloorMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
+	TObjectPtr<UStaticMeshComponent> FrameMesh;
+
+	UPROPERTY(ReplicatedUsing = OnRep_MovementState, BlueprintReadOnly, Category = "ApartTogether|Cabin")
+	bool bIsMoving = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_MovementState, BlueprintReadOnly, Category = "ApartTogether|Cabin")
+	double MoveStartServerTime = -1.0;
+
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	FVector MoveDirection = FVector::UpVector;
+
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	float TravelDistance = 600.0f;
+
+	UPROPERTY(EditAnywhere, Replicated, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	float TravelDuration = 8.0f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Cabin")
+	FVector StartLocation = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Cabin")
+	bool bTriggersChapter1Complete = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
+	TObjectPtr<USoundBase> CabinMoveSound;
+
+private:
+	bool bReachedDestination = false;
+};
