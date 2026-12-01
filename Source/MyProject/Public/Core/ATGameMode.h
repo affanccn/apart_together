@@ -35,6 +35,9 @@ public:
 	void TravelToChapter4Authority();
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void TravelToChapter5Authority();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
 	void TravelToNextChapterAuthority();
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
@@ -64,6 +67,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	FString Chapter4MapPath = TEXT("/Game/ApartTogether/Levels/Ch04_DividingMachine/Lvl_Ch04_DividingMachine");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	FString Chapter5MapPath = TEXT("/Game/ApartTogether/Levels/Ch05_FinalTransfer/Lvl_Ch05_FinalTransfer");
 
 private:
 	bool bTravelInProgress = false;

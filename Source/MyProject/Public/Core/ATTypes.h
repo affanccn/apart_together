@@ -62,6 +62,39 @@ enum class EATPowerAllocation : uint8
 };
 
 UENUM(BlueprintType)
+enum class EATChapter5Stage : uint8
+{
+	Intro UMETA(DisplayName = "Intro"),
+	CoreAlignment UMETA(DisplayName = "Core Alignment"),
+	SecretBayOpen UMETA(DisplayName = "Secret Bay Open"),
+	FinalDecision UMETA(DisplayName = "Final Decision"),
+	BadEndingLocked UMETA(DisplayName = "Bad Ending Locked"),
+	BalanceAchieved UMETA(DisplayName = "Balance Achieved"),
+	ReunionFinale UMETA(DisplayName = "Reunion Finale")
+};
+
+UENUM(BlueprintType)
+enum class EATFinalChoice : uint8
+{
+	None UMETA(DisplayName = "None"),
+	OpenOwnDoor UMETA(DisplayName = "Open Own Door"),
+	SelfSacrifice UMETA(DisplayName = "Self Sacrifice"),
+	Wait UMETA(DisplayName = "Wait"),
+	Balance UMETA(DisplayName = "Balance")
+};
+
+UENUM(BlueprintType)
+enum class EATCh05EndingType : uint8
+{
+	None UMETA(DisplayName = "None"),
+	BadA_MutualSelfishness UMETA(DisplayName = "Bad A - Mutual Selfishness"),
+	BadB_OneSidedBetrayal UMETA(DisplayName = "Bad B - One-Sided Betrayal"),
+	BadC_Sacrifice UMETA(DisplayName = "Bad C - Sacrifice"),
+	BadD_Timeout UMETA(DisplayName = "Bad D - Timeout"),
+	Good_Balance UMETA(DisplayName = "Good - Balance")
+};
+
+UENUM(BlueprintType)
 enum class EATLockDirection : uint8
 {
 	Left UMETA(DisplayName = "Left"),

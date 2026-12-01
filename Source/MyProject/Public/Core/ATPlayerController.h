@@ -47,6 +47,12 @@ public:
 	void RequestTravelToChapter4();
 
 	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Progression")
+	void RequestTravelToChapter5();
+
+	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Ch05")
+	void RequestRetryCh05Decision();
+
+	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Progression")
 	void RequestTravelToNextChapter();
 
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
@@ -95,6 +101,12 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void Server_RequestTravelToChapter4();
+
+	UFUNCTION(Server, Reliable)
+	void Server_RequestTravelToChapter5();
+
+	UFUNCTION(Server, Reliable)
+	void Server_RequestRetryCh05Decision();
 
 	UFUNCTION(Server, Reliable)
 	void Server_RequestTravelToNextChapter();

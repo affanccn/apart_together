@@ -2,6 +2,7 @@
 
 #include "Core/ATPlayerController.h"
 #include "Core/ATGameMode.h"
+#include "Core/ATGameState.h"
 #include "Characters/ATPlayerBase.h"
 #include "Systems/Interaction/ATInteractionComponent.h"
 #include "Systems/Notebook/ATNotebookComponent.h"
@@ -388,6 +389,44 @@ void AATPlayerController::Server_RequestTravelToChapter4_Implementation()
 		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
 		{
 			ATGM->TravelToChapter4Authority();
+		}
+	}
+}
+
+void AATPlayerController::RequestTravelToChapter5()
+{
+	if (IsLocalController())
+	{
+		Server_RequestTravelToChapter5();
+	}
+}
+
+void AATPlayerController::Server_RequestTravelToChapter5_Implementation()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapter5Authority();
+		}
+	}
+}
+
+void AATPlayerController::RequestRetryCh05Decision()
+{
+	if (IsLocalController())
+	{
+		Server_RequestRetryCh05Decision();
+	}
+}
+
+void AATPlayerController::Server_RequestRetryCh05Decision_Implementation()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameState* ATGS = World->GetGameState<AATGameState>())
+		{
+			ATGS->ResetCh05DecisionAuthority();
 		}
 	}
 }

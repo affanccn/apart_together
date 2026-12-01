@@ -1,0 +1,131 @@
+// Copyright Epic Games, Inc. All Rights Reserved.
+
+#include "Levels/Ch05/ATFinalDecisionConsole.h"
+#include "Characters/ATPlayerBase.h"
+#include "Components/TextRenderComponent.h"
+#include "Core/ATGameState.h"
+#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+
+AATFinalDecisionConsole::AATFinalDecisionConsole()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	RequiredRole = EATPlayerRole::None;
+	DefaultPromptText = FText::FromString(TEXT("Son Karar\u0131 Se\u00e7 [E]"));
+
+	StatusText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("StatusText"));
+	StatusText->SetupAttachment(SceneRoot);
+	StatusText->SetRelativeLocation(FVector(0.0f, 0.0f, 88.0f));
+	StatusText->SetRelativeRotation(FRotator(0.0f, 180.0f, 0.0f));
+	StatusText->SetHorizontalAlignment(EHTA_Center);
+	StatusText->SetVerticalAlignment(EVRTA_TextCenter);
+	StatusText->SetWorldSize(17.0f);
+	StatusText->SetTextRenderColor(FColor(240, 200, 90, 255));
+}
+
+void AATFinalDecisionConsole::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	RefreshDisplay(EATChapter5Stage::Intro, 90.0f, 0.0f);
+}
+
+FText AATFinalDecisionConsole::GetInteractionPrompt_Implementation(APawn* InstigatorPawn) const
+{
+	if (!CanInteract_Implementation(InstigatorPawn))
+	{
+		return FText::GetEmpty();
+	}
+
+	const AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr;
+	if (GS && GS->GetChapter5Stage() == EATChapter5Stage::BadEndingLocked)
+	{
+		return FText::FromString(TEXT("Son Kontrol Noktas\u0131ndan Tekrar Dene [E]"));
+	}
+
+	if (!ConsoleActionDescription.IsEmpty())
+	{
+		return ConsoleActionDescription;
+	}
+
+	return DefaultPromptText;
+}
+
+void AATFinalDecisionConsole::Interact_Implementation(APawn* InstigatorPawn)
+{
+	if (!HasAuthority() || !CanInteract_Implementation(InstigatorPawn))
+	{
+		return;
+	}
+
+	const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(InstigatorPawn);
+	if (!PlayerCharacter)
+	{
+		return;
+	}
+
+	if (PressSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, PressSound, GetActorLocation());
+	}
+
+	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	{
+		GS->SubmitCh05FinalChoiceAuthority(PlayerCharacter->GetPlayerRole(), ConsoleChoice);
+	}
+}
+
+void AATFinalDecisionConsole::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (const AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	{
+		RefreshDisplay(
+			GS->GetChapter5Stage(),
+			GS->GetCh05RemainingOverheatSeconds(),
+			GS->GetCh05BalanceHoldProgress());
+	}
+}
+
+void AATFinalDecisionConsole::RefreshDisplay(EATChapter5Stage Stage, float RemainingSeconds, float BalanceProgress)
+{
+	if (!StatusText)
+	{
+		return;
+	}
+
+	if (Stage == EATChapter5Stage::BadEndingLocked)
+	{
+		StatusText->SetTextRenderColor(FColor(255, 90, 90, 255));
+		StatusText->SetText(FText::FromString(TEXT("KILITLI\nTEKRAR DENE [E]")));
+		return;
+	}
+
+	if (Stage == EATChapter5Stage::BalanceAchieved || Stage == EATChapter5Stage::ReunionFinale)
+	{
+		StatusText->SetTextRenderColor(FColor(120, 245, 145, 255));
+		StatusText->SetText(FText::FromString(TEXT("DENGE KURULDU")));
+		return;
+	}
+
+	if (Stage == EATChapter5Stage::FinalDecision)
+	{
+		const int32 Secs = FMath::CeilToInt(RemainingSeconds);
+		if (ConsoleChoice == EATFinalChoice::Balance && BalanceProgress > 0.0f)
+		{
+			const int32 Pct = FMath::RoundToInt(BalanceProgress * 100.0f);
+			StatusText->SetTextRenderColor(FColor(120, 245, 145, 255));
+			StatusText->SetText(FText::FromString(FString::Printf(TEXT("%s\nDENGE: %%%d (%ds)"), *ConsoleTitleASCII, Pct, Secs)));
+		}
+		else
+		{
+			StatusText->SetTextRenderColor(FColor(255, 170, 75, 255));
+			StatusText->SetText(FText::FromString(FString::Printf(TEXT("%s\nSURE: %ds"), *ConsoleTitleASCII, Secs)));
+		}
+		return;
+	}
+
+	StatusText->SetTextRenderColor(FColor(200, 220, 240, 255));
+	StatusText->SetText(FText::FromString(ConsoleTitleASCII));
+}

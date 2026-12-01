@@ -96,6 +96,22 @@ void AATRailCabin::OnAutoTravelToChapter4Timer()
 	}
 }
 
+void AATRailCabin::OnAutoTravelToChapter5Timer()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapter5Authority();
+		}
+	}
+}
+
 void AATRailCabin::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -229,6 +245,16 @@ void AATRailCabin::Tick(float DeltaTime)
 					FText::FromString(TEXT("B\u00D6L\u00DCM 4 TAMAMLANDI")),
 					FText::FromString(TEXT("Dev silindir sizi ay\u0131rd\u0131. Eiren \u00FCst halka odaya, Kael alt merkez odaya ula\u015Ft\u0131.")),
 					6.0f);
+			}
+
+			if (bAutoTravelToChapter5AfterComplete && World)
+			{
+				World->GetTimerManager().SetTimer(
+					AutoTravelTimerHandle,
+					this,
+					&AATRailCabin::OnAutoTravelToChapter5Timer,
+					FMath::Max(1.0f, AutoTravelDelaySeconds),
+					false);
 			}
 		}
 	}

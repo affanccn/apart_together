@@ -14,8 +14,16 @@ void AATGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UWorld* World = GetWorld())
 	{
-		World->GetTimerManager().ClearTimer(Ch04PactTimer1);
-		World->GetTimerManager().ClearTimer(Ch04PactTimer2);
+		FTimerManager& TM = World->GetTimerManager();
+		TM.ClearTimer(Ch04PactTimer1);
+		TM.ClearTimer(Ch04PactTimer2);
+		TM.ClearTimer(Ch05OverheatTimer);
+		TM.ClearTimer(Ch05BalanceHoldTimer);
+		TM.ClearTimer(Ch05EndingLine2Timer);
+		for (FTimerHandle& Handle : Ch05ReunionTimers)
+		{
+			TM.ClearTimer(Handle);
+		}
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -28,6 +36,12 @@ void AATGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AATGameState, Chapter2Stage);
 	DOREPLIFETIME(AATGameState, Chapter3Stage);
 	DOREPLIFETIME(AATGameState, Chapter4Stage);
+	DOREPLIFETIME(AATGameState, Chapter5Stage);
+	DOREPLIFETIME(AATGameState, Ch05Ending);
+	DOREPLIFETIME(AATGameState, Ch05OverheatStartServerTime);
+	DOREPLIFETIME(AATGameState, Ch05OverheatDuration);
+	DOREPLIFETIME(AATGameState, Ch05BalanceHoldStartServerTime);
+	DOREPLIFETIME(AATGameState, Ch05BalanceHoldDuration);
 	DOREPLIFETIME(AATGameState, CurrentPowerAllocation);
 	DOREPLIFETIME(AATGameState, bHasActiveCheckpoint);
 	DOREPLIFETIME(AATGameState, CurrentCheckpointTag);
@@ -77,6 +91,323 @@ void AATGameState::SetChapter4Stage(EATChapter4Stage NewStage)
 
 	Chapter4Stage = NewStage;
 	OnRep_Chapter4Stage();
+}
+
+void AATGameState::SetChapter5Stage(EATChapter5Stage NewStage)
+{
+	if (!HasAuthority() || Chapter5Stage == NewStage)
+	{
+		return;
+	}
+
+	Chapter5Stage = NewStage;
+	OnRep_Chapter5Stage();
+}
+
+float AATGameState::GetCh05RemainingOverheatSeconds() const
+{
+	if (Ch05OverheatStartServerTime < 0.0)
+	{
+		return Ch05OverheatDuration;
+	}
+	const double Elapsed = FMath::Max(0.0, GetAuthoritativeServerTime() - Ch05OverheatStartServerTime);
+	return FMath::Max(0.0f, Ch05OverheatDuration - static_cast<float>(Elapsed));
+}
+
+float AATGameState::GetCh05BalanceHoldProgress() const
+{
+	if (Ch05BalanceHoldStartServerTime < 0.0)
+	{
+		return 0.0f;
+	}
+	const double Elapsed = FMath::Max(0.0, GetAuthoritativeServerTime() - Ch05BalanceHoldStartServerTime);
+	return FMath::Clamp(static_cast<float>(Elapsed) / FMath::Max(0.1f, Ch05BalanceHoldDuration), 0.0f, 1.0f);
+}
+
+void AATGameState::StartCh05FinalDecisionAuthority()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (Chapter5Stage == EATChapter5Stage::FinalDecision ||
+		Chapter5Stage == EATChapter5Stage::BalanceAchieved ||
+		Chapter5Stage == EATChapter5Stage::ReunionFinale)
+	{
+		return;
+	}
+
+	ResetCh05DecisionAuthority();
+}
+
+void AATGameState::SubmitCh05FinalChoiceAuthority(EATPlayerRole InRole, EATFinalChoice Choice)
+{
+	if (!HasAuthority() || (InRole != EATPlayerRole::Eiren && InRole != EATPlayerRole::Kael))
+	{
+		return;
+	}
+
+	if (Chapter5Stage == EATChapter5Stage::Intro ||
+		Chapter5Stage == EATChapter5Stage::CoreAlignment ||
+		Chapter5Stage == EATChapter5Stage::SecretBayOpen)
+	{
+		StartCh05FinalDecisionAuthority();
+	}
+
+	if (Chapter5Stage == EATChapter5Stage::BadEndingLocked)
+	{
+		ResetCh05DecisionAuthority();
+		return;
+	}
+
+	if (Chapter5Stage != EATChapter5Stage::FinalDecision)
+	{
+		return;
+	}
+
+	if (InRole == EATPlayerRole::Eiren)
+	{
+		EirenFinalChoice = Choice;
+	}
+	else
+	{
+		KaelFinalChoice = Choice;
+	}
+
+	if (EirenFinalChoice == EATFinalChoice::SelfSacrifice || KaelFinalChoice == EATFinalChoice::SelfSacrifice)
+	{
+		TriggerBadEndingAuthority(
+			EATCh05EndingType::BadC_Sacrifice,
+			TEXT("Fedak\u00e2rl\u0131k kaydedildi. E\u015fitsizlik."));
+		return;
+	}
+
+	if (EirenFinalChoice == EATFinalChoice::OpenOwnDoor && KaelFinalChoice == EATFinalChoice::OpenOwnDoor)
+	{
+		TriggerBadEndingAuthority(
+			EATCh05EndingType::BadA_MutualSelfishness,
+			TEXT("G\u00fcvensizlik yine kazand\u0131."));
+		return;
+	}
+
+	if ((EirenFinalChoice == EATFinalChoice::OpenOwnDoor && (KaelFinalChoice == EATFinalChoice::Balance || KaelFinalChoice == EATFinalChoice::Wait)) ||
+		(KaelFinalChoice == EATFinalChoice::OpenOwnDoor && (EirenFinalChoice == EATFinalChoice::Balance || EirenFinalChoice == EATFinalChoice::Wait)))
+	{
+		TriggerBadEndingAuthority(
+			EATCh05EndingType::BadB_OneSidedBetrayal,
+			TEXT("Kale, tek ki\u015fiyi reddeder."));
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (EirenFinalChoice == EATFinalChoice::Balance && KaelFinalChoice == EATFinalChoice::Balance)
+	{
+		if (Ch05BalanceHoldStartServerTime < 0.0)
+		{
+			Ch05BalanceHoldStartServerTime = GetAuthoritativeServerTime();
+			if (World)
+			{
+				World->GetTimerManager().SetTimer(
+					Ch05BalanceHoldTimer,
+					this,
+					&AATGameState::CompleteBalanceEndingAuthority,
+					FMath::Max(0.5f, Ch05BalanceHoldDuration),
+					false);
+			}
+			Multicast_BroadcastDialogue(
+				FText::FromString(TEXT("\u00c7EK\u0130RDEK")),
+				FText::FromString(TEXT("Denge kuruluyor\u2026 5 saniye boyunca birbirinize g\u00fcvenin.")),
+				5.0f);
+		}
+	}
+	else
+	{
+		Ch05BalanceHoldStartServerTime = -1.0;
+		if (World)
+		{
+			World->GetTimerManager().ClearTimer(Ch05BalanceHoldTimer);
+		}
+	}
+}
+
+void AATGameState::ResetCh05DecisionAuthority()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		FTimerManager& TM = World->GetTimerManager();
+		TM.ClearTimer(Ch05OverheatTimer);
+		TM.ClearTimer(Ch05BalanceHoldTimer);
+		TM.ClearTimer(Ch05EndingLine2Timer);
+
+		TM.SetTimer(
+			Ch05OverheatTimer,
+			this,
+			&AATGameState::OnCh05OverheatTimeout,
+			FMath::Max(5.0f, Ch05OverheatDuration),
+			false);
+	}
+
+	EirenFinalChoice = EATFinalChoice::None;
+	KaelFinalChoice = EATFinalChoice::None;
+	Ch05BalanceHoldStartServerTime = -1.0;
+	Ch05OverheatStartServerTime = GetAuthoritativeServerTime();
+
+	if (Ch05Ending != EATCh05EndingType::None)
+	{
+		Ch05Ending = EATCh05EndingType::None;
+		OnRep_Ch05Ending();
+	}
+
+	SetChapter5Stage(EATChapter5Stage::FinalDecision);
+
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("\u00c7EK\u0130RDEK")),
+		FText::FromString(TEXT("A\u015f\u0131r\u0131 \u0131s\u0131nma ba\u015flad\u0131: 90 saniye. Son karar\u0131n\u0131z\u0131 verin.")),
+		5.5f);
+}
+
+void AATGameState::OnCh05OverheatTimeout()
+{
+	if (!HasAuthority() || Chapter5Stage != EATChapter5Stage::FinalDecision)
+	{
+		return;
+	}
+
+	TriggerBadEndingAuthority(
+		EATCh05EndingType::BadD_Timeout,
+		TEXT("Karars\u0131zl\u0131k da bir karard\u0131r."));
+}
+
+void AATGameState::TriggerBadEndingAuthority(EATCh05EndingType EndingType, const TCHAR* CoreMessage)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		FTimerManager& TM = World->GetTimerManager();
+		TM.ClearTimer(Ch05OverheatTimer);
+		TM.ClearTimer(Ch05BalanceHoldTimer);
+		TM.ClearTimer(Ch05EndingLine2Timer);
+	}
+
+	Ch05BalanceHoldStartServerTime = -1.0;
+	Ch05Ending = EndingType;
+	OnRep_Ch05Ending();
+	SetChapter5Stage(EATChapter5Stage::BadEndingLocked);
+
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("\u00c7EK\u0130RDEK")),
+		FText::FromString(FString(CoreMessage) + TEXT(" (Herhangi bir konsola dokunarak son kontrol noktas\u0131ndan tekrar deneyin.)")),
+		7.5f);
+}
+
+void AATGameState::CompleteBalanceEndingAuthority()
+{
+	if (!HasAuthority() || Chapter5Stage != EATChapter5Stage::FinalDecision)
+	{
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		FTimerManager& TM = World->GetTimerManager();
+		TM.ClearTimer(Ch05OverheatTimer);
+		TM.ClearTimer(Ch05BalanceHoldTimer);
+		TM.SetTimer(Ch05EndingLine2Timer, this, &AATGameState::PlayCh05EndingLine2, 6.0f, false);
+	}
+
+	Ch05Ending = EATCh05EndingType::Good_Balance;
+	OnRep_Ch05Ending();
+	SetChapter5Stage(EATChapter5Stage::BalanceAchieved);
+
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("\u00c7EK\u0130RDEK")),
+		FText::FromString(TEXT("\u0130ki zihin\u2026 ayn\u0131 karar\u0131 verdi. Ayr\u0131l\u0131kla d\u00f6n\u00fc\u015ft\u00fcr\u00fclemeyenler\u2026 birlikte \u00e7\u0131kmaya lay\u0131kt\u0131r.")),
+		6.0f);
+}
+
+void AATGameState::PlayCh05EndingLine2()
+{
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("KALE")),
+		FText::FromString(TEXT("T\u00fcm kap\u0131lar a\u00e7\u0131ld\u0131, cam tavan y\u00fckseliyor \u2014 b\u00fcy\u00fck kavu\u015fma meydan\u0131na y\u00fcr\u00fcy\u00fcn.")),
+		6.0f);
+}
+
+void AATGameState::TriggerReunionFinaleSequenceAuthority()
+{
+	if (!HasAuthority() || bCh05FinaleStarted)
+	{
+		return;
+	}
+
+	bCh05FinaleStarted = true;
+	SetChapter5Stage(EATChapter5Stage::ReunionFinale);
+
+	if (UWorld* World = GetWorld())
+	{
+		FTimerManager& TM = World->GetTimerManager();
+		TM.SetTimer(Ch05ReunionTimers[0], this, &AATGameState::PlayCh05ReunionBeat1, 0.5f, false);
+		TM.SetTimer(Ch05ReunionTimers[1], this, &AATGameState::PlayCh05ReunionBeat2, 5.2f, false);
+		TM.SetTimer(Ch05ReunionTimers[2], this, &AATGameState::PlayCh05ReunionBeat3, 10.0f, false);
+		TM.SetTimer(Ch05ReunionTimers[3], this, &AATGameState::PlayCh05ReunionBeat4, 14.5f, false);
+		TM.SetTimer(Ch05ReunionTimers[4], this, &AATGameState::PlayCh05ReunionBeat5, 19.0f, false);
+	}
+}
+
+void AATGameState::PlayCh05ReunionBeat1()
+{
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("KAEL")),
+		FText::FromString(TEXT("\u015eu an bile 'bir tuzak var m\u0131?' diye d\u00fc\u015f\u00fcn\u00fcyorum.")),
+		4.5f);
+}
+
+void AATGameState::PlayCh05ReunionBeat2()
+{
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("EIREN")),
+		FText::FromString(TEXT("Varsa bile\u2026 art\u0131k yaln\u0131z de\u011filiz.")),
+		4.5f);
+}
+
+void AATGameState::PlayCh05ReunionBeat3()
+{
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("\u00c7EK\u0130RDEK")),
+		FText::FromString(TEXT("Aktar\u0131m tamamland\u0131. Ba\u011flant\u0131 sonland\u0131r\u0131ld\u0131.")),
+		4.2f);
+}
+
+void AATGameState::PlayCh05ReunionBeat4()
+{
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("MAREN & ILYA")),
+		FText::FromString(TEXT("Te\u015fekk\u00fcrler.")),
+		4.2f);
+}
+
+void AATGameState::PlayCh05ReunionBeat5()
+{
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("POST-CREDITS // KAYIT NO. 1")),
+		FText::FromString(TEXT("Kay\u0131t No. 1 \u2014 Ba\u015far\u0131l\u0131. Eiren'in cebindeki pusula titreyip uzak bir \u015fehrin y\u00f6n\u00fcn\u00fc g\u00f6sterdi.")),
+		6.5f);
+	Multicast_NotifyFinaleCreditsReady();
+}
+
+void AATGameState::Multicast_NotifyFinaleCreditsReady_Implementation()
+{
+	OnCh05FinaleCreditsReady.Broadcast();
 }
 
 void AATGameState::SetPowerAllocationAuthority(EATPowerAllocation NewAllocation)
@@ -166,6 +497,16 @@ void AATGameState::OnRep_Chapter3Stage()
 void AATGameState::OnRep_Chapter4Stage()
 {
 	OnChapter4StageChanged.Broadcast(Chapter4Stage);
+}
+
+void AATGameState::OnRep_Chapter5Stage()
+{
+	OnChapter5StageChanged.Broadcast(Chapter5Stage);
+}
+
+void AATGameState::OnRep_Ch05Ending()
+{
+	OnCh05EndingChanged.Broadcast(Ch05Ending);
 }
 
 void AATGameState::OnRep_PowerAllocation()

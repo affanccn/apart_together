@@ -11,6 +11,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnChapter1StageChanged, EATChapter1
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnChapter2StageChanged, EATChapter2Stage, NewStage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnChapter3StageChanged, EATChapter3Stage, NewStage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnChapter4StageChanged, EATChapter4Stage, NewStage);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnChapter5StageChanged, EATChapter5Stage, NewStage);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCh05EndingChanged, EATCh05EndingType, NewEnding);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCh05FinaleCreditsReady);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPowerAllocationChanged, EATPowerAllocation, NewAllocation);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRadioSignalBroadcast, const FATWalkieSignal&, Signal);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnDialogueBroadcast, const FText&, SpeakerName, const FText&, DialogueLine, float, Duration);
@@ -60,6 +63,36 @@ public:
 	void MarkCh04TapeHeardAuthority(EATPlayerRole ListenerRole);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void SetChapter5Stage(EATChapter5Stage NewStage);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
+	EATChapter5Stage GetChapter5Stage() const { return Chapter5Stage; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Ch05")
+	EATCh05EndingType GetCh05Ending() const { return Ch05Ending; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Ch05")
+	float GetCh05RemainingOverheatSeconds() const;
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Ch05")
+	float GetCh05BalanceHoldProgress() const;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Ch05")
+	void StartCh05FinalDecisionAuthority();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Ch05")
+	void SubmitCh05FinalChoiceAuthority(EATPlayerRole InRole, EATFinalChoice Choice);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Ch05")
+	void ResetCh05DecisionAuthority();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Ch05")
+	void TriggerReunionFinaleSequenceAuthority();
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_NotifyFinaleCreditsReady();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
 	void SetCheckpointAuthority(FName InTag, const FVector& InLocation, const FRotator& InRotation);
 
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
@@ -89,6 +122,15 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Progression")
 	FOnChapter4StageChanged OnChapter4StageChanged;
 
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Progression")
+	FOnChapter5StageChanged OnChapter5StageChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Ch05")
+	FOnCh05EndingChanged OnCh05EndingChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Ch05")
+	FOnCh05FinaleCreditsReady OnCh05FinaleCreditsReady;
+
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Ch04")
 	FOnPowerAllocationChanged OnPowerAllocationChanged;
 
@@ -112,10 +154,26 @@ protected:
 	void OnRep_Chapter4Stage();
 
 	UFUNCTION()
+	void OnRep_Chapter5Stage();
+
+	UFUNCTION()
+	void OnRep_Ch05Ending();
+
+	UFUNCTION()
 	void OnRep_PowerAllocation();
 
 	void PlayCh04PactLine1();
 	void PlayCh04PactLine2();
+
+	void OnCh05OverheatTimeout();
+	void CompleteBalanceEndingAuthority();
+	void TriggerBadEndingAuthority(EATCh05EndingType EndingType, const TCHAR* CoreMessage);
+	void PlayCh05EndingLine2();
+	void PlayCh05ReunionBeat1();
+	void PlayCh05ReunionBeat2();
+	void PlayCh05ReunionBeat3();
+	void PlayCh05ReunionBeat4();
+	void PlayCh05ReunionBeat5();
 
 	UPROPERTY(ReplicatedUsing = OnRep_Chapter1Stage, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	EATChapter1Stage Chapter1Stage = EATChapter1Stage::Awakening;
@@ -128,6 +186,24 @@ protected:
 
 	UPROPERTY(ReplicatedUsing = OnRep_Chapter4Stage, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	EATChapter4Stage Chapter4Stage = EATChapter4Stage::Intro;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Chapter5Stage, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	EATChapter5Stage Chapter5Stage = EATChapter5Stage::Intro;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Ch05Ending, BlueprintReadOnly, Category = "ApartTogether|Ch05")
+	EATCh05EndingType Ch05Ending = EATCh05EndingType::None;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Ch05")
+	double Ch05OverheatStartServerTime = -1.0;
+
+	UPROPERTY(Replicated, EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Ch05")
+	float Ch05OverheatDuration = 90.0f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Ch05")
+	double Ch05BalanceHoldStartServerTime = -1.0;
+
+	UPROPERTY(Replicated, EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Ch05")
+	float Ch05BalanceHoldDuration = 5.0f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_PowerAllocation, BlueprintReadOnly, Category = "ApartTogether|Ch04")
 	EATPowerAllocation CurrentPowerAllocation = EATPowerAllocation::EirenFull;
@@ -150,4 +226,14 @@ private:
 	bool bCh04PactPlayed = false;
 	FTimerHandle Ch04PactTimer1;
 	FTimerHandle Ch04PactTimer2;
+
+	// Server-only final choices so neither player can read the other's selection.
+	EATFinalChoice EirenFinalChoice = EATFinalChoice::None;
+	EATFinalChoice KaelFinalChoice = EATFinalChoice::None;
+	bool bCh05FinaleStarted = false;
+
+	FTimerHandle Ch05OverheatTimer;
+	FTimerHandle Ch05BalanceHoldTimer;
+	FTimerHandle Ch05EndingLine2Timer;
+	FTimerHandle Ch05ReunionTimers[5];
 };
