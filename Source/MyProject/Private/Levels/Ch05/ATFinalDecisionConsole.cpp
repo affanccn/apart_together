@@ -30,6 +30,25 @@ void AATFinalDecisionConsole::OnConstruction(const FTransform& Transform)
 	RefreshDisplay(EATChapter5Stage::Intro, 90.0f, 0.0f);
 }
 
+bool AATFinalDecisionConsole::CanInteract_Implementation(APawn* InstigatorPawn) const
+{
+	if (!Super::CanInteract_Implementation(InstigatorPawn))
+	{
+		return false;
+	}
+
+	if (const AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	{
+		const EATChapter5Stage Stage = GS->GetChapter5Stage();
+		if (Stage == EATChapter5Stage::BalanceAchieved || Stage == EATChapter5Stage::ReunionFinale)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
 FText AATFinalDecisionConsole::GetInteractionPrompt_Implementation(APawn* InstigatorPawn) const
 {
 	if (!CanInteract_Implementation(InstigatorPawn))
@@ -38,9 +57,17 @@ FText AATFinalDecisionConsole::GetInteractionPrompt_Implementation(APawn* Instig
 	}
 
 	const AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr;
-	if (GS && GS->GetChapter5Stage() == EATChapter5Stage::BadEndingLocked)
+	if (GS)
 	{
-		return FText::FromString(TEXT("Son Kontrol Noktas\u0131ndan Tekrar Dene [E]"));
+		const EATChapter5Stage Stage = GS->GetChapter5Stage();
+		if (Stage == EATChapter5Stage::Intro || Stage == EATChapter5Stage::CoreAlignment)
+		{
+			return FText::FromString(TEXT("\u00d6nce \u00c7ekirdek Halkalar\u0131n\u0131 ve Pistonlar\u0131 Hizalay\u0131n"));
+		}
+		if (Stage == EATChapter5Stage::BadEndingLocked)
+		{
+			return FText::FromString(TEXT("Son Kontrol Noktas\u0131ndan Tekrar Dene [E]"));
+		}
 	}
 
 	if (!ConsoleActionDescription.IsEmpty())
@@ -123,6 +150,13 @@ void AATFinalDecisionConsole::RefreshDisplay(EATChapter5Stage Stage, float Remai
 			StatusText->SetTextRenderColor(FColor(255, 170, 75, 255));
 			StatusText->SetText(FText::FromString(FString::Printf(TEXT("%s\nSURE: %ds"), *ConsoleTitleASCII, Secs)));
 		}
+		return;
+	}
+
+	if (Stage == EATChapter5Stage::Intro || Stage == EATChapter5Stage::CoreAlignment)
+	{
+		StatusText->SetTextRenderColor(FColor(210, 175, 110, 255));
+		StatusText->SetText(FText::FromString(TEXT("CEKIRDEK\nHIZALANMADI")));
 		return;
 	}
 

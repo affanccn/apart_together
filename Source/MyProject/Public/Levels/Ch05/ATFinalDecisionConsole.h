@@ -26,6 +26,7 @@ public:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void Tick(float DeltaTime) override;
 
+	virtual bool CanInteract_Implementation(APawn* InstigatorPawn) const override;
 	virtual FText GetInteractionPrompt_Implementation(APawn* InstigatorPawn) const override;
 	virtual void Interact_Implementation(APawn* InstigatorPawn) override;
 

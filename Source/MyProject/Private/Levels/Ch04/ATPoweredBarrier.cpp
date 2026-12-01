@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "TimerManager.h"
 
 AATPoweredBarrier::AATPoweredBarrier()
 {
@@ -37,23 +38,46 @@ void AATPoweredBarrier::OnConstruction(const FTransform& Transform)
 void AATPoweredBarrier::BeginPlay()
 {
 	Super::BeginPlay();
+	TryBindGameState();
+}
 
-	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+void AATPoweredBarrier::TryBindGameState()
+{
+	UWorld* World = GetWorld();
+	if (!World)
 	{
-		GS->OnPowerAllocationChanged.AddDynamic(this, &AATPoweredBarrier::HandlePowerAllocationChanged);
+		return;
+	}
+
+	if (AATGameState* GS = World->GetGameState<AATGameState>())
+	{
+		if (!bBoundToGameState)
+		{
+			bBoundToGameState = true;
+			GS->OnPowerAllocationChanged.AddDynamic(this, &AATPoweredBarrier::HandlePowerAllocationChanged);
+		}
 		ApplyPowerState(GS->GetPowerAllocation(), false);
 	}
 	else
 	{
 		ApplyPowerState(EATPowerAllocation::EirenFull, false);
+		World->GetTimerManager().SetTimer(BindRetryTimerHandle, this, &AATPoweredBarrier::TryBindGameState, 0.2f, false);
 	}
 }
 
 void AATPoweredBarrier::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	if (UWorld* World = GetWorld())
 	{
-		GS->OnPowerAllocationChanged.RemoveDynamic(this, &AATPoweredBarrier::HandlePowerAllocationChanged);
+		World->GetTimerManager().ClearTimer(BindRetryTimerHandle);
+		if (bBoundToGameState)
+		{
+			if (AATGameState* GS = World->GetGameState<AATGameState>())
+			{
+				GS->OnPowerAllocationChanged.RemoveDynamic(this, &AATPoweredBarrier::HandlePowerAllocationChanged);
+			}
+			bBoundToGameState = false;
+		}
 	}
 	Super::EndPlay(EndPlayReason);
 }

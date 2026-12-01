@@ -24,7 +24,7 @@ AATSteamTrapRoom::AATSteamTrapRoom()
 
 	TrapTriggerBox = CreateDefaultSubobject<UBoxComponent>(TEXT("TrapTriggerBox"));
 	TrapTriggerBox->SetupAttachment(SceneRoot);
-	TrapTriggerBox->SetBoxExtent(FVector(180.0f, 180.0f, 140.0f));
+	TrapTriggerBox->SetBoxExtent(FVector(120.0f, 150.0f, 140.0f));
 	TrapTriggerBox->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
 
 	EntryDoorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("EntryDoorMesh"));
@@ -149,6 +149,7 @@ void AATSteamTrapRoom::DisarmAuthority()
 
 	TrapState = EATSteamTrapState::Disarmed;
 	TrapStartServerTime = -1.0;
+	NextValveAttemptServerTime = -1.0;
 	OnRep_TrapState();
 
 	if (AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr)
@@ -181,7 +182,40 @@ void AATSteamTrapRoom::ResetTrapAuthority()
 
 	TrapState = EATSteamTrapState::Armed;
 	TrapStartServerTime = -1.0;
+	NextValveAttemptServerTime = -1.0;
 	OnRep_TrapState();
+
+	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	{
+		if (GS->GetChapter3Stage() == EATChapter3Stage::SteamTrapActive)
+		{
+			GS->SetChapter3Stage(EATChapter3Stage::MazeNavigation);
+		}
+	}
+}
+
+bool AATSteamTrapRoom::IsExhaustLockedOut() const
+{
+	if (NextValveAttemptServerTime < 0.0)
+	{
+		return false;
+	}
+	const UWorld* World = GetWorld();
+	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+	const double Now = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
+	return Now < NextValveAttemptServerTime;
+}
+
+void AATSteamTrapRoom::TriggerWrongValveLockoutAuthority(float LockoutSeconds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+	const double Now = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
+	NextValveAttemptServerTime = Now + static_cast<double>(FMath::Max(0.5f, LockoutSeconds));
 }
 
 void AATSteamTrapRoom::OnSurvivalTimerExpired()

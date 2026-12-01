@@ -85,7 +85,10 @@ void AATMazeMapConsole::Interact_Implementation(APawn* InstigatorPawn)
 		bHasPlayedTrustDialogue = true;
 		if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
 		{
-			GS->SetChapter3Stage(EATChapter3Stage::MazeNavigation);
+			if (GS->GetChapter3Stage() == EATChapter3Stage::Intro)
+			{
+				GS->SetChapter3Stage(EATChapter3Stage::MazeNavigation);
+			}
 			GS->Multicast_BroadcastDialogue(
 				FText::FromString(TEXT("KAEL")),
 				FText::FromString(TEXT("\u2026Tamam. Sana g\u00FCveniyorum. Haritay\u0131 kapat\u0131yorum.")),

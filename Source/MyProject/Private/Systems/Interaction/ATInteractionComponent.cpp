@@ -88,6 +88,8 @@ void UATInteractionComponent::TryInteract()
 		return;
 	}
 
+	UpdateFocusTrace();
+
 	AActor* TargetActor = CurrentFocusedActor.Get();
 	if (TargetActor && TargetActor->Implements<UATInteractableInterface>())
 	{
@@ -98,7 +100,8 @@ void UATInteractionComponent::TryInteract()
 void UATInteractionComponent::Server_RequestInteract_Implementation(AActor* TargetActor)
 {
 	APawn* OwnerPawn = Cast<APawn>(GetOwner());
-	if (!OwnerPawn || !TargetActor)
+	UWorld* World = GetWorld();
+	if (!OwnerPawn || !TargetActor || !World)
 	{
 		return;
 	}
@@ -108,21 +111,31 @@ void UATInteractionComponent::Server_RequestInteract_Implementation(AActor* Targ
 		return;
 	}
 
+	const FVector ViewLoc = OwnerPawn->GetPawnViewLocation();
+	const FBox TargetBox = TargetActor->GetComponentsBoundingBox(true);
+	const FVector ClosestPoint = TargetBox.IsValid ? TargetBox.GetClosestPointTo(ViewLoc) : TargetActor->GetActorLocation();
 	const float MaxAllowedDistance = InteractionRange + ServerDistanceTolerance;
-	const float DistSq = FVector::DistSquared(OwnerPawn->GetActorLocation(), TargetActor->GetActorLocation());
-	// Allow slightly wider check for large actors (e.g., doors/cabins) via actor origin vs component bounds
-	if (DistSq > FMath::Square(MaxAllowedDistance * 2.0f))
+
+	if (FVector::DistSquared(ViewLoc, ClosestPoint) > FMath::Square(MaxAllowedDistance))
 	{
-		FVector ClosestPoint = TargetActor->GetActorLocation();
-		if (const UPrimitiveComponent* RootPrim = Cast<UPrimitiveComponent>(TargetActor->GetRootComponent()))
-		{
-			RootPrim->GetClosestPointOnCollision(OwnerPawn->GetActorLocation(), ClosestPoint);
-		}
-		if (FVector::DistSquared(OwnerPawn->GetActorLocation(), ClosestPoint) > FMath::Square(MaxAllowedDistance))
-		{
-			UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestInteract rejected for %s: out of range."), *GetNameSafe(TargetActor));
-			return;
-		}
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestInteract rejected for %s: out of range."), *GetNameSafe(TargetActor));
+		return;
+	}
+
+	const FVector TargetCenter = TargetBox.IsValid ? TargetBox.GetCenter() : TargetActor->GetActorLocation();
+	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(ATServerInteractLOS), false, OwnerPawn);
+
+	auto HasClearLineToPoint = [&](const FVector& Dest) -> bool
+	{
+		FHitResult HitResult;
+		const bool bHit = World->LineTraceSingleByChannel(HitResult, ViewLoc, Dest, TraceChannel, QueryParams);
+		return !bHit || HitResult.GetActor() == TargetActor;
+	};
+
+	if (!HasClearLineToPoint(TargetCenter) && !HasClearLineToPoint(ClosestPoint))
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestInteract rejected for %s: blocked by geometry."), *GetNameSafe(TargetActor));
+		return;
 	}
 
 	if (!IATInteractableInterface::Execute_CanInteract(TargetActor, OwnerPawn))

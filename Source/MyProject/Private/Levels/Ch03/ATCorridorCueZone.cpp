@@ -73,7 +73,7 @@ void AATCorridorCueZone::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedCo
 	UWorld* World = GetWorld();
 	if (AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr)
 	{
-		if (bAdvanceToMazeNavigationStage)
+		if (bAdvanceToMazeNavigationStage && GS->GetChapter3Stage() == EATChapter3Stage::Intro)
 		{
 			GS->SetChapter3Stage(EATChapter3Stage::MazeNavigation);
 		}

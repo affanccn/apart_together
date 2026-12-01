@@ -90,32 +90,50 @@ void AATSyncedLever::Interact_Implementation(APawn* InstigatorPawn)
 
 	const double ServerTime = GetAuthoritativeTimeSeconds();
 
-	if (PartnerLever && PartnerLever->IsInSyncWindow(ServerTime, SyncWindowSeconds))
+	if (PartnerLever
+		&& PartnerLever->IsInSyncWindow(ServerTime, SyncWindowSeconds)
+		&& PartnerLever->PullingPawn.Get() != InstigatorPawn)
 	{
-		PartnerLever->CompleteSynchronizedPullAuthority();
-		CompleteSynchronizedPullAuthority();
+		const bool bPlayCh01Dialogue = bPlayChapter1SeparationDialogues || PartnerLever->bPlayChapter1SeparationDialogues;
 
-		if (AATGameState* GS = World->GetGameState<AATGameState>())
-		{
-			GS->SetChapter1Stage(EATChapter1Stage::CabinsSeparated);
-		}
-
+		TSet<AATRailCabin*> AllCabins;
 		for (AATRailCabin* Cabin : TargetCabins)
 		{
 			if (Cabin)
 			{
-				Cabin->StartMovementAuthority(ServerTime);
+				AllCabins.Add(Cabin);
+			}
+		}
+		for (AATRailCabin* Cabin : PartnerLever->TargetCabins)
+		{
+			if (Cabin)
+			{
+				AllCabins.Add(Cabin);
 			}
 		}
 
-		if (bPlayChapter1SeparationDialogues)
+		PartnerLever->CompleteSynchronizedPullAuthority();
+		CompleteSynchronizedPullAuthority();
+
+		if (bPlayCh01Dialogue)
 		{
+			if (AATGameState* GS = World->GetGameState<AATGameState>())
+			{
+				GS->SetChapter1Stage(EATChapter1Stage::CabinsSeparated);
+			}
+
 			World->GetTimerManager().SetTimer(Dialogue1TimerHandle, this, &AATSyncedLever::PlaySeparationLine1, 0.5f, false);
 			World->GetTimerManager().SetTimer(Dialogue2TimerHandle, this, &AATSyncedLever::PlaySeparationLine2, 4.2f, false);
+		}
+
+		for (AATRailCabin* Cabin : AllCabins)
+		{
+			Cabin->StartMovementAuthority(ServerTime);
 		}
 	}
 	else
 	{
+		PullingPawn = InstigatorPawn;
 		LeverState = EATLeverState::PullingResistance;
 		PullStartServerTime = ServerTime;
 		OnRep_LeverState();
@@ -142,6 +160,7 @@ void AATSyncedLever::CompleteSynchronizedPullAuthority()
 		World->GetTimerManager().ClearTimer(ResetTimerHandle);
 	}
 
+	PullingPawn.Reset();
 	LeverState = EATLeverState::LockedSynced;
 	PullStartServerTime = GetAuthoritativeTimeSeconds();
 	OnRep_LeverState();
@@ -154,6 +173,7 @@ void AATSyncedLever::ResetAfterResistanceTimeout()
 		return;
 	}
 
+	PullingPawn.Reset();
 	LeverState = EATLeverState::Idle;
 	PullStartServerTime = -1.0;
 	OnRep_LeverState();

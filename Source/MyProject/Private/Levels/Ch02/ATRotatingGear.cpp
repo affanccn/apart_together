@@ -16,12 +16,15 @@ AATRotatingGear::AATRotatingGear()
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
 	SetRootComponent(SceneRoot);
 
+	RotatingPivot = CreateDefaultSubobject<USceneComponent>(TEXT("RotatingPivot"));
+	RotatingPivot->SetupAttachment(SceneRoot);
+
 	GearMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GearMesh"));
-	GearMesh->SetupAttachment(SceneRoot);
-	GearMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	GearMesh->SetupAttachment(RotatingPivot);
+	GearMesh->SetCollisionProfileName(TEXT("NoCollision"));
 
 	BridgeDeckMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BridgeDeckMesh"));
-	BridgeDeckMesh->SetupAttachment(GearMesh);
+	BridgeDeckMesh->SetupAttachment(RotatingPivot);
 	BridgeDeckMesh->SetCollisionProfileName(TEXT("BlockAllDynamic"));
 }
 
@@ -92,11 +95,11 @@ void AATRotatingGear::SetAngularSpeedAuthority(float NewSpeedDegPerSec)
 
 void AATRotatingGear::OnRep_RotationState()
 {
-	if (GearMesh)
+	if (RotatingPivot)
 	{
 		const float Angle = GetCurrentAngleDeg();
 		const FQuat RotQuat(RotationAxis.GetSafeNormal(), FMath::DegreesToRadians(Angle));
-		GearMesh->SetRelativeRotation(RotQuat);
+		RotatingPivot->SetRelativeRotation(RotQuat);
 	}
 }
 
@@ -104,10 +107,10 @@ void AATRotatingGear::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (GearMesh)
+	if (RotatingPivot)
 	{
 		const float Angle = GetCurrentAngleDeg();
 		const FQuat RotQuat(RotationAxis.GetSafeNormal(), FMath::DegreesToRadians(Angle));
-		GearMesh->SetRelativeRotation(RotQuat);
+		RotatingPivot->SetRelativeRotation(RotQuat);
 	}
 }

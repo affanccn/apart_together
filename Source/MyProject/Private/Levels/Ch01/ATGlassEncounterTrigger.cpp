@@ -102,7 +102,11 @@ void AATGlassEncounterTrigger::TryTriggerEncounterAuthority()
 
 	if (AATGameState* GS = World->GetGameState<AATGameState>())
 	{
-		GS->SetChapter1Stage(EATChapter1Stage::GlassEncounter);
+		if (GS->GetChapter1Stage() == EATChapter1Stage::Awakening ||
+			GS->GetChapter1Stage() == EATChapter1Stage::CellsUnlocked)
+		{
+			GS->SetChapter1Stage(EATChapter1Stage::GlassEncounter);
+		}
 		GS->Multicast_BroadcastDialogue(
 			FText::FromString(TEXT("EIREN")),
 			FText::FromString(TEXT("Kael... buradas\u0131n. Cam kal\u0131n ama seni g\u00F6rebiliyorum.")),

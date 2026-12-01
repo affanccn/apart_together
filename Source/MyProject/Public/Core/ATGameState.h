@@ -231,6 +231,7 @@ private:
 	EATFinalChoice EirenFinalChoice = EATFinalChoice::None;
 	EATFinalChoice KaelFinalChoice = EATFinalChoice::None;
 	bool bCh05FinaleStarted = false;
+	double Ch05DecisionResetServerTime = -10.0;
 
 	FTimerHandle Ch05OverheatTimer;
 	FTimerHandle Ch05BalanceHoldTimer;

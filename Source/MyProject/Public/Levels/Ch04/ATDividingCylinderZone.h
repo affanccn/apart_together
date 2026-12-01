@@ -59,7 +59,7 @@ protected:
 	float EndRelativeZ = 220.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Ch04")
-	float RiseDuration = 2.8f;
+	float RiseDuration = 1.1f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> RiseSound;

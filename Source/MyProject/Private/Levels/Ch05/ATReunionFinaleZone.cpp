@@ -143,6 +143,51 @@ void AATReunionFinaleZone::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	if (HasAuthority() && !bFinaleTriggered && ReunionTriggerBox)
+	{
+		UWorld* World = GetWorld();
+		AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+		if (GS && GS->GetChapter5Stage() == EATChapter5Stage::BalanceAchieved)
+		{
+			TArray<AActor*> OverlappingPlayers;
+			ReunionTriggerBox->GetOverlappingActors(OverlappingPlayers, AATPlayerBase::StaticClass());
+			for (AActor* Actor : OverlappingPlayers)
+			{
+				const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(Actor);
+				if (!PlayerCharacter)
+				{
+					continue;
+				}
+				const EATPlayerRole OverlapRole = PlayerCharacter->GetPlayerRole();
+				if (OverlapRole == EATPlayerRole::Eiren)
+				{
+					bEirenArrived = true;
+				}
+				else if (OverlapRole == EATPlayerRole::Kael)
+				{
+					bKaelArrived = true;
+				}
+			}
+
+			const bool bSoloTesting = (GS->PlayerArray.Num() <= 1);
+			if ((bEirenArrived && bKaelArrived) || bSoloTesting)
+			{
+				bFinaleTriggered = true;
+				GS->TriggerReunionFinaleSequenceAuthority();
+
+				if (World)
+				{
+					World->GetTimerManager().SetTimer(
+						GateDelayTimerHandle,
+						this,
+						&AATReunionFinaleZone::StartGateOpeningAuthority,
+						14.5f,
+						false);
+				}
+			}
+		}
+	}
+
 	if (!MainExitGateMesh || GateOpenStartServerTime < 0.0)
 	{
 		return;

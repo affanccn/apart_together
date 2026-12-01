@@ -34,6 +34,10 @@ protected:
 	void HandlePowerAllocationChanged(EATPowerAllocation NewAllocation);
 
 	void RefreshDisplay(EATPowerAllocation Allocation);
+	void TryBindGameState();
+
+	bool bBoundToGameState = false;
+	FTimerHandle BindRetryTimerHandle;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
 	TObjectPtr<UTextRenderComponent> StatusText;

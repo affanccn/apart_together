@@ -67,7 +67,8 @@ void AATDividingCylinderZone::OnTriggerBeginOverlap(UPrimitiveComponent* Overlap
 	}
 
 	const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(OtherActor);
-	if (!PlayerCharacter || PlayerCharacter->GetPlayerRole() != EATPlayerRole::Eiren)
+	const EATPlayerRole OverlapRole = PlayerCharacter ? PlayerCharacter->GetPlayerRole() : EATPlayerRole::None;
+	if (OverlapRole != EATPlayerRole::Eiren && OverlapRole != EATPlayerRole::Kael)
 	{
 		return;
 	}

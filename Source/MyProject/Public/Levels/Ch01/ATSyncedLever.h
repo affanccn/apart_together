@@ -82,6 +82,7 @@ protected:
 	TObjectPtr<USoundBase> LockedSound;
 
 private:
+	TWeakObjectPtr<APawn> PullingPawn;
 	FTimerHandle ResetTimerHandle;
 	FTimerHandle Dialogue1TimerHandle;
 	FTimerHandle Dialogue2TimerHandle;

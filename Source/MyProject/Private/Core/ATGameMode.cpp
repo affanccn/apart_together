@@ -9,6 +9,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerStart.h"
 #include "Levels/Ch02/ATCollapsibleBridge.h"
+#include "Levels/Ch02/ATRescuePlatform.h"
 #include "Levels/Ch03/ATSteamTrapRoom.h"
 #include "MyProject.h"
 
@@ -338,19 +339,37 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 		Ctrl->SetControlRotation(TargetRot);
 	}
 
-	for (TActorIterator<AATCollapsibleBridge> It(World); It; ++It)
+	if (PlayerRole == EATPlayerRole::Eiren)
 	{
-		if (AATCollapsibleBridge* Bridge = *It)
+		const EATChapter2Stage Ch2Stage = ATGS ? ATGS->GetChapter2Stage() : EATChapter2Stage::Intro;
+		if (Ch2Stage != EATChapter2Stage::RescueComplete && Ch2Stage != EATChapter2Stage::Chapter2Complete)
 		{
-			Bridge->ResetBridgeAuthority();
-		}
-	}
+			for (TActorIterator<AATCollapsibleBridge> It(World); It; ++It)
+			{
+				if (AATCollapsibleBridge* Bridge = *It)
+				{
+					Bridge->ResetBridgeAuthority();
+				}
+			}
 
-	for (TActorIterator<AATSteamTrapRoom> It(World); It; ++It)
-	{
-		if (AATSteamTrapRoom* TrapRoom = *It)
+			for (TActorIterator<AATRescuePlatform> It(World); It; ++It)
+			{
+				if (AATRescuePlatform* Platform = *It)
+				{
+					Platform->ResetRescuePlatformAuthority();
+				}
+			}
+		}
+
+		for (TActorIterator<AATSteamTrapRoom> It(World); It; ++It)
 		{
-			TrapRoom->ResetTrapAuthority();
+			if (AATSteamTrapRoom* TrapRoom = *It)
+			{
+				if (TrapRoom->IsTrapActive())
+				{
+					TrapRoom->ResetTrapAuthority();
+				}
+			}
 		}
 	}
 }

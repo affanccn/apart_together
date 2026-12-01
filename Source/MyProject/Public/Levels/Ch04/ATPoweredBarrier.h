@@ -33,6 +33,10 @@ protected:
 	void HandlePowerAllocationChanged(EATPowerAllocation NewAllocation);
 
 	void ApplyPowerState(EATPowerAllocation Allocation, bool bPlayAudio);
+	void TryBindGameState();
+
+	bool bBoundToGameState = false;
+	FTimerHandle BindRetryTimerHandle;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
 	TObjectPtr<USceneComponent> SceneRoot;

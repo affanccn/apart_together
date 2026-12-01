@@ -46,6 +46,10 @@ protected:
 	void OnRep_GlassRiseTime();
 
 	void ApplyStageVisuals(EATChapter5Stage Stage);
+	void TryBindGameState();
+
+	bool bBoundToGameState = false;
+	FTimerHandle BindRetryTimerHandle;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
 	TObjectPtr<USceneComponent> SceneRoot;

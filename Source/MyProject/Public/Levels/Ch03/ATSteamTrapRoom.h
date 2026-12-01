@@ -51,6 +51,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Labyrinth")
 	FName GetChamberCode() const { return ChamberCode; }
 
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Labyrinth")
+	bool IsExhaustLockedOut() const;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Labyrinth")
+	void TriggerWrongValveLockoutAuthority(float LockoutSeconds = 3.0f);
+
 protected:
 	UFUNCTION()
 	void OnTrapTriggerBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
@@ -98,4 +104,5 @@ protected:
 private:
 	TWeakObjectPtr<AATPlayerBase> TrappedEiren;
 	FTimerHandle SurvivalTimerHandle;
+	double NextValveAttemptServerTime = -1.0;
 };

@@ -35,10 +35,15 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|GearHall")
 	void EvaluateRescueConditionsAuthority();
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|GearHall")
+	void ResetRescuePlatformAuthority();
+
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|GearHall")
 	bool IsRescueCompleted() const { return bRescueCompleted; }
 
 protected:
+	void TryCompleteRescueForOverlappingEiren();
+
 	UFUNCTION()
 	void OnLandingZoneBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 		UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);

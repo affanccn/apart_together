@@ -10,6 +10,7 @@
 #include "Levels/Ch05/ATCoreMechanismRing.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "TimerManager.h"
 
 AATCoreController::AATCoreController()
 {
@@ -60,19 +61,46 @@ void AATCoreController::OnConstruction(const FTransform& Transform)
 void AATCoreController::BeginPlay()
 {
 	Super::BeginPlay();
+	TryBindGameState();
+}
 
-	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+void AATCoreController::TryBindGameState()
+{
+	UWorld* World = GetWorld();
+	if (!World)
 	{
-		GS->OnChapter5StageChanged.AddDynamic(this, &AATCoreController::HandleChapter5StageChanged);
-		ApplyStageVisuals(GS->GetChapter5Stage());
+		return;
+	}
+
+	if (AATGameState* GS = World->GetGameState<AATGameState>())
+	{
+		if (!bBoundToGameState)
+		{
+			bBoundToGameState = true;
+			GS->OnChapter5StageChanged.AddDynamic(this, &AATCoreController::HandleChapter5StageChanged);
+		}
+		HandleChapter5StageChanged(GS->GetChapter5Stage());
+	}
+	else
+	{
+		ApplyStageVisuals(EATChapter5Stage::Intro);
+		World->GetTimerManager().SetTimer(BindRetryTimerHandle, this, &AATCoreController::TryBindGameState, 0.2f, false);
 	}
 }
 
 void AATCoreController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	if (UWorld* World = GetWorld())
 	{
-		GS->OnChapter5StageChanged.RemoveDynamic(this, &AATCoreController::HandleChapter5StageChanged);
+		World->GetTimerManager().ClearTimer(BindRetryTimerHandle);
+		if (bBoundToGameState)
+		{
+			if (AATGameState* GS = World->GetGameState<AATGameState>())
+			{
+				GS->OnChapter5StageChanged.RemoveDynamic(this, &AATCoreController::HandleChapter5StageChanged);
+			}
+			bBoundToGameState = false;
+		}
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -119,7 +147,11 @@ void AATCoreController::NotifyMechanismUpdatedAuthority()
 
 	if (GS)
 	{
-		GS->SetChapter5Stage(EATChapter5Stage::SecretBayOpen);
+		const EATChapter5Stage CurrentStage = GS->GetChapter5Stage();
+		if (CurrentStage == EATChapter5Stage::Intro || CurrentStage == EATChapter5Stage::CoreAlignment)
+		{
+			GS->SetChapter5Stage(EATChapter5Stage::SecretBayOpen);
+		}
 		GS->Multicast_BroadcastDialogue(
 			FText::FromString(TEXT("\u00c7EK\u0130RDEK (KONSOL UYARISI)")),
 			FText::FromString(TEXT("\"\u00dcst kap\u0131y\u0131 a\u00e7mak i\u00e7in alt mekanizma feda edilmeli.\" // \"Alt kap\u0131y\u0131 a\u00e7mak i\u00e7in \u00fcst seviye kilitlenmeli.\" (Yan bak\u0131m b\u00f6lmesi a\u00e7\u0131ld\u0131.)")),

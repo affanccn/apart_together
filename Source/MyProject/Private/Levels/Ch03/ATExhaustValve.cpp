@@ -69,17 +69,30 @@ void AATExhaustValve::Interact_Implementation(APawn* InstigatorPawn)
 		return;
 	}
 
-	++TurnCount;
-	OnRep_TurnCount();
-
 	if (TargetTrapRoom && TargetTrapRoom->IsTrapActive())
 	{
+		if (TargetTrapRoom->IsExhaustLockedOut())
+		{
+			if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+			{
+				GS->Multicast_BroadcastDialogue(
+					FText::FromString(TEXT("KAEL")),
+					FText::FromString(TEXT("Valf bas\u0131n\u00e7la kilitlendi \u2014 3 saniye bekle!")),
+					2.5f);
+			}
+			return;
+		}
+
+		++TurnCount;
+		OnRep_TurnCount();
+
 		if (bIsCorrectValve)
 		{
 			TargetTrapRoom->DisarmAuthority();
 		}
 		else
 		{
+			TargetTrapRoom->TriggerWrongValveLockoutAuthority(3.0f);
 			if (WrongValveSound)
 			{
 				UGameplayStatics::PlaySoundAtLocation(this, WrongValveSound, GetActorLocation());
@@ -88,11 +101,15 @@ void AATExhaustValve::Interact_Implementation(APawn* InstigatorPawn)
 			{
 				GS->Multicast_BroadcastDialogue(
 					FText::FromString(TEXT("KAEL")),
-					FText::FromString(TEXT("Bu hat bo\u015F! Yanl\u0131\u015F tahliye valfi \u2014 b\u00F6lme kodunu tekrar kontrol et!")),
+					FText::FromString(TEXT("Bu hat bo\u015F! Yanl\u0131\u015F tahliye valfi \u2014 3 sn kilitlenme! B\u00F6lme kodunu tekrar kontrol et!")),
 					4.0f);
 			}
 		}
+		return;
 	}
+
+	++TurnCount;
+	OnRep_TurnCount();
 }
 
 void AATExhaustValve::OnRep_TurnCount()

@@ -133,7 +133,8 @@ void AATGameState::StartCh05FinalDecisionAuthority()
 
 	if (Chapter5Stage == EATChapter5Stage::FinalDecision ||
 		Chapter5Stage == EATChapter5Stage::BalanceAchieved ||
-		Chapter5Stage == EATChapter5Stage::ReunionFinale)
+		Chapter5Stage == EATChapter5Stage::ReunionFinale ||
+		Chapter5Stage == EATChapter5Stage::BadEndingLocked)
 	{
 		return;
 	}
@@ -149,8 +150,16 @@ void AATGameState::SubmitCh05FinalChoiceAuthority(EATPlayerRole InRole, EATFinal
 	}
 
 	if (Chapter5Stage == EATChapter5Stage::Intro ||
-		Chapter5Stage == EATChapter5Stage::CoreAlignment ||
-		Chapter5Stage == EATChapter5Stage::SecretBayOpen)
+		Chapter5Stage == EATChapter5Stage::CoreAlignment)
+	{
+		Multicast_BroadcastDialogue(
+			FText::FromString(TEXT("\u00c7EK\u0130RDEK")),
+			FText::FromString(TEXT("\u00d6nce \u00c7ekirdek Halkalar\u0131n\u0131 ve Pistonlar\u0131 hizalay\u0131n.")),
+			3.5f);
+		return;
+	}
+
+	if (Chapter5Stage == EATChapter5Stage::SecretBayOpen)
 	{
 		StartCh05FinalDecisionAuthority();
 	}
@@ -162,6 +171,11 @@ void AATGameState::SubmitCh05FinalChoiceAuthority(EATPlayerRole InRole, EATFinal
 	}
 
 	if (Chapter5Stage != EATChapter5Stage::FinalDecision)
+	{
+		return;
+	}
+
+	if ((GetAuthoritativeServerTime() - Ch05DecisionResetServerTime) < 1.5)
 	{
 		return;
 	}
@@ -208,6 +222,7 @@ void AATGameState::SubmitCh05FinalChoiceAuthority(EATPlayerRole InRole, EATFinal
 			Ch05BalanceHoldStartServerTime = GetAuthoritativeServerTime();
 			if (World)
 			{
+				World->GetTimerManager().PauseTimer(Ch05OverheatTimer);
 				World->GetTimerManager().SetTimer(
 					Ch05BalanceHoldTimer,
 					this,
@@ -227,6 +242,7 @@ void AATGameState::SubmitCh05FinalChoiceAuthority(EATPlayerRole InRole, EATFinal
 		if (World)
 		{
 			World->GetTimerManager().ClearTimer(Ch05BalanceHoldTimer);
+			World->GetTimerManager().UnPauseTimer(Ch05OverheatTimer);
 		}
 	}
 }
@@ -237,6 +253,14 @@ void AATGameState::ResetCh05DecisionAuthority()
 	{
 		return;
 	}
+
+	if (Chapter5Stage == EATChapter5Stage::BalanceAchieved ||
+		Chapter5Stage == EATChapter5Stage::ReunionFinale)
+	{
+		return;
+	}
+
+	Ch05DecisionResetServerTime = GetAuthoritativeServerTime();
 
 	if (UWorld* World = GetWorld())
 	{
@@ -440,7 +464,10 @@ void AATGameState::MarkCh04TapeHeardAuthority(EATPlayerRole ListenerRole)
 	if (!bCh04PactPlayed && bCh04KaelTapeHeard && bCh04EirenTapeHeard)
 	{
 		bCh04PactPlayed = true;
-		SetChapter4Stage(EATChapter4Stage::TapesDiscovered);
+		if (Chapter4Stage == EATChapter4Stage::Intro || Chapter4Stage == EATChapter4Stage::PowerSharing)
+		{
+			SetChapter4Stage(EATChapter4Stage::TapesDiscovered);
+		}
 
 		if (UWorld* World = GetWorld())
 		{

@@ -26,7 +26,7 @@ AATCollapsibleBridge::AATCollapsibleBridge()
 
 	TriggerBox = CreateDefaultSubobject<UBoxComponent>(TEXT("TriggerBox"));
 	TriggerBox->SetupAttachment(SceneRoot);
-	TriggerBox->SetBoxExtent(FVector(120.f, 120.f, 120.f));
+	TriggerBox->SetBoxExtent(FVector(150.f, 160.f, 140.f));
 	TriggerBox->SetRelativeLocation(FVector(0.f, 0.f, 95.f));
 	TriggerBox->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
 
@@ -117,7 +117,12 @@ void AATCollapsibleBridge::FinishCollapseAuthority()
 	if (AATPlayerBase* Eiren = PendingVictim.Get())
 	{
 		const FVector AnchorLoc = LedgeAnchorPoint ? LedgeAnchorPoint->GetComponentLocation() : GetActorLocation();
-		Eiren->EnterLedgeHangAuthority(AnchorLoc, LedgeStaminaSeconds);
+		const FVector EirenLoc = Eiren->GetActorLocation();
+		const float Dist2D = FVector::Dist2D(EirenLoc, GetActorLocation());
+		if (Dist2D <= 450.0f && EirenLoc.Z >= GetActorLocation().Z - 150.0f)
+		{
+			Eiren->EnterLedgeHangAuthority(AnchorLoc, LedgeStaminaSeconds);
+		}
 	}
 
 	UWorld* World = GetWorld();

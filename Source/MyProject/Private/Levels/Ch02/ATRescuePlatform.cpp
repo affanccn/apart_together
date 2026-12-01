@@ -69,6 +69,13 @@ void AATRescuePlatform::EvaluateRescueConditionsAuthority()
 		return;
 	}
 
+	const UWorld* World = GetWorld();
+	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+	if (!GS || GS->GetChapter2Stage() != EATChapter2Stage::BridgeCollapsed)
+	{
+		return;
+	}
+
 	if (PressureValve && PressureValve->GetCurrentPressureLevel() != RequiredPressureLevel)
 	{
 		return;
@@ -88,9 +95,7 @@ void AATRescuePlatform::EvaluateRescueConditionsAuthority()
 		}
 	}
 
-	const UWorld* World = GetWorld();
-	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
-	const double ServerTime = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
+	const double ServerTime = GS->GetAuthoritativeServerTime();
 
 	StartLocation = GetActorLocation();
 	MoveStartServerTime = ServerTime;
@@ -117,6 +122,11 @@ void AATRescuePlatform::OnRep_PlatformMovement()
 void AATRescuePlatform::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+
+	if (HasAuthority() && bArrivedAtRescueSpot && !bRescueCompleted)
+	{
+		TryCompleteRescueForOverlappingEiren();
+	}
 
 	if (!bIsMoving || MoveStartServerTime < 0.0)
 	{
@@ -154,6 +164,50 @@ void AATRescuePlatform::Tick(float DeltaTime)
 					FText::FromString(TEXT("Platform alt\u0131nda! Kendini b\u0131rak [Space / E]!")),
 					4.5f);
 			}
+
+			TryCompleteRescueForOverlappingEiren();
+		}
+	}
+}
+
+void AATRescuePlatform::ResetRescuePlatformAuthority()
+{
+	if (!HasAuthority() || bRescueCompleted)
+	{
+		return;
+	}
+
+	bIsMoving = false;
+	bArrivedAtRescueSpot = false;
+	MoveStartServerTime = -1.0;
+	SetActorLocation(StartLocation, false);
+	OnRep_PlatformMovement();
+}
+
+void AATRescuePlatform::TryCompleteRescueForOverlappingEiren()
+{
+	if (!HasAuthority() || bRescueCompleted || !bArrivedAtRescueSpot || !LandingZone)
+	{
+		return;
+	}
+
+	TArray<AActor*> OverlappingPlayers;
+	LandingZone->GetOverlappingActors(OverlappingPlayers, AATPlayerBase::StaticClass());
+	for (AActor* Actor : OverlappingPlayers)
+	{
+		const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(Actor);
+		if (PlayerCharacter && PlayerCharacter->GetPlayerRole() == EATPlayerRole::Eiren && !PlayerCharacter->IsHangingOnLedge())
+		{
+			bRescueCompleted = true;
+			if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+			{
+				GS->SetChapter2Stage(EATChapter2Stage::RescueComplete);
+				GS->Multicast_BroadcastDialogue(
+					FText::FromString(TEXT("KAEL")),
+					FText::FromString(TEXT("\u0130\u015Fte bu! Kurtuldun \u2014 kar\u015F\u0131daki \u00E7\u0131k\u0131\u015F kabinine ilerle!")),
+					4.5f);
+			}
+			return;
 		}
 	}
 }
@@ -169,14 +223,6 @@ void AATRescuePlatform::OnLandingZoneBeginOverlap(UPrimitiveComponent* Overlappe
 	const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(OtherActor);
 	if (PlayerCharacter && PlayerCharacter->GetPlayerRole() == EATPlayerRole::Eiren && !PlayerCharacter->IsHangingOnLedge())
 	{
-		bRescueCompleted = true;
-		if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
-		{
-			GS->SetChapter2Stage(EATChapter2Stage::RescueComplete);
-			GS->Multicast_BroadcastDialogue(
-				FText::FromString(TEXT("KAEL")),
-				FText::FromString(TEXT("\u0130\u015Fte bu! Kurtuldun \u2014 kar\u015F\u0131daki \u00E7\u0131k\u0131\u015F kabinine ilerle!")),
-				4.5f);
-		}
+		TryCompleteRescueForOverlappingEiren();
 	}
 }
