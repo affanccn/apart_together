@@ -2,6 +2,7 @@
 
 #include "Characters/ATPlayerBase.h"
 #include "Camera/CameraComponent.h"
+#include "Characters/ATCharacterAnimInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -51,8 +52,11 @@ AATPlayerBase::AATPlayerBase() {
   // Third-person representation visible to the partner through glass and
   // multi-floor views
   GetMesh()->SetOwnerNoSee(true);
-  GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -90.0f),
+  GetMesh()->SetRelativeLocationAndRotation(FVector(0.0f, 0.0f, -95.0f),
                                             FRotator(0.0f, -90.0f, 0.0f));
+  GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+  GetMesh()->SetAnimInstanceClass(UATCharacterAnimInstance::StaticClass());
+  GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 
   GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
   GetCharacterMovement()->AirControl = 0.25f;
@@ -124,6 +128,15 @@ void AATPlayerBase::LookInput(const FInputActionValue &Value) {
 
 void AATPlayerBase::BeginPlay() {
   Super::BeginPlay();
+
+  if (USkeletalMeshComponent *MeshComp = GetMesh()) {
+    if (MeshComp->GetAnimationMode() != EAnimationMode::AnimationBlueprint ||
+        MeshComp->GetAnimClass() != UATCharacterAnimInstance::StaticClass()) {
+      MeshComp->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+      MeshComp->SetAnimInstanceClass(UATCharacterAnimInstance::StaticClass());
+    }
+    MeshComp->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+  }
 
   if (HasAuthority()) {
     const UWorld *World = GetWorld();

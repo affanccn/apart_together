@@ -286,6 +286,7 @@ void AATPlayerController::SetupInputComponent()
 	}
 	else
 	{
+		InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &AATPlayerController::OnNotebookPressed);
 		InputComponent->BindKey(EKeys::J, IE_Pressed, this, &AATPlayerController::OnNotebookPressed);
 	}
 
@@ -301,7 +302,7 @@ void AATPlayerController::SetupInputComponent()
 	}
 	else
 	{
-		InputComponent->BindKey(EKeys::Tab, IE_Pressed, this, &AATPlayerController::OnDebugSwitchRolePressed);
+		InputComponent->BindKey(EKeys::Q, IE_Pressed, this, &AATPlayerController::OnDebugSwitchRolePressed);
 	}
 #endif
 }

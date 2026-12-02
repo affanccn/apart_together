@@ -1145,7 +1145,11 @@ void UATCinematicUIWidget::RefreshRoleMedallion()
 		}
 		if (KeyLegendText.IsValid())
 		{
-			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [J] G\u00fcnl\u00fck   \u00b7   [F] Fener")));
+#if !UE_BUILD_SHIPPING
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab] G\u00fcnl\u00fck   \u00b7   [F] Fener   \u00b7   [Q] Karakter")));
+#else
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab] G\u00fcnl\u00fck   \u00b7   [F] Fener")));
+#endif
 		}
 	}
 	else if (CurrentRole == EATPlayerRole::Kael)
@@ -1160,7 +1164,11 @@ void UATCinematicUIWidget::RefreshRoleMedallion()
 		}
 		if (KeyLegendText.IsValid())
 		{
+#if !UE_BUILD_SHIPPING
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Q] Karakter")));
+#else
 			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz")));
+#endif
 		}
 	}
 	else
