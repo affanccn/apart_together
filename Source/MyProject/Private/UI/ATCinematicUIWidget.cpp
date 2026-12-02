@@ -1428,23 +1428,20 @@ void UATCinematicUIWidget::NativeDestruct()
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(BindGameStateTimerHandle);
-
-		if (bBoundToGameState)
-		{
-			if (AATGameState* GS = World->GetGameState<AATGameState>())
-			{
-				GS->OnDialogueBroadcast.RemoveDynamic(this, &UATCinematicUIWidget::HandleDialogueBroadcast);
-				GS->OnRadioSignalBroadcast.RemoveDynamic(this, &UATCinematicUIWidget::HandleRadioSignalBroadcast);
-				GS->OnChapter1StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter1StageChanged);
-				GS->OnChapter2StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter2StageChanged);
-				GS->OnChapter3StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter3StageChanged);
-				GS->OnChapter4StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter4StageChanged);
-				GS->OnChapter5StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter5StageChanged);
-				GS->OnCh05FinaleCreditsReady.RemoveDynamic(this, &UATCinematicUIWidget::HandleCh05FinaleCreditsReady);
-			}
-			bBoundToGameState = false;
-		}
 	}
+
+	if (AATGameState* GS = BoundGameState.Get())
+	{
+		GS->OnDialogueBroadcast.RemoveDynamic(this, &UATCinematicUIWidget::HandleDialogueBroadcast);
+		GS->OnRadioSignalBroadcast.RemoveDynamic(this, &UATCinematicUIWidget::HandleRadioSignalBroadcast);
+		GS->OnChapter1StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter1StageChanged);
+		GS->OnChapter2StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter2StageChanged);
+		GS->OnChapter3StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter3StageChanged);
+		GS->OnChapter4StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter4StageChanged);
+		GS->OnChapter5StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter5StageChanged);
+		GS->OnCh05FinaleCreditsReady.RemoveDynamic(this, &UATCinematicUIWidget::HandleCh05FinaleCreditsReady);
+	}
+	BoundGameState.Reset();
 
 	if (bBoundToController && OwningATController.IsValid())
 	{
@@ -1519,30 +1516,80 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 
 void UATCinematicUIWidget::TryBindGameState()
 {
+	CheckAndBindCurrentGameState();
+
+	if (!BoundGameState.IsValid())
+	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(BindGameStateTimerHandle, this, &UATCinematicUIWidget::TryBindGameState, 0.2f, false);
+		}
+	}
+}
+
+void UATCinematicUIWidget::CheckAndBindCurrentGameState()
+{
 	UWorld* World = GetWorld();
 	if (!World)
 	{
 		return;
 	}
 
-	if (AATGameState* GS = World->GetGameState<AATGameState>())
+	AATGameState* CurrentGS = World->GetGameState<AATGameState>();
+	AATGameState* PrevGS = BoundGameState.Get();
+	if (!CurrentGS || CurrentGS == PrevGS)
 	{
-		if (!bBoundToGameState)
-		{
-			bBoundToGameState = true;
-			GS->OnDialogueBroadcast.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleDialogueBroadcast);
-			GS->OnRadioSignalBroadcast.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleRadioSignalBroadcast);
-			GS->OnChapter1StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter1StageChanged);
-			GS->OnChapter2StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter2StageChanged);
-			GS->OnChapter3StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter3StageChanged);
-			GS->OnChapter4StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter4StageChanged);
-			GS->OnChapter5StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter5StageChanged);
-			GS->OnCh05FinaleCreditsReady.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleCh05FinaleCreditsReady);
-		}
+		return;
 	}
-	else
+
+	const bool bSwitchedWorld = (PrevGS != nullptr) || BoundGameState.IsStale();
+	if (PrevGS)
 	{
-		World->GetTimerManager().SetTimer(BindGameStateTimerHandle, this, &UATCinematicUIWidget::TryBindGameState, 0.2f, false);
+		PrevGS->OnDialogueBroadcast.RemoveDynamic(this, &UATCinematicUIWidget::HandleDialogueBroadcast);
+		PrevGS->OnRadioSignalBroadcast.RemoveDynamic(this, &UATCinematicUIWidget::HandleRadioSignalBroadcast);
+		PrevGS->OnChapter1StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter1StageChanged);
+		PrevGS->OnChapter2StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter2StageChanged);
+		PrevGS->OnChapter3StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter3StageChanged);
+		PrevGS->OnChapter4StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter4StageChanged);
+		PrevGS->OnChapter5StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter5StageChanged);
+		PrevGS->OnCh05FinaleCreditsReady.RemoveDynamic(this, &UATCinematicUIWidget::HandleCh05FinaleCreditsReady);
+	}
+
+	BoundGameState = CurrentGS;
+	CurrentGS->OnDialogueBroadcast.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleDialogueBroadcast);
+	CurrentGS->OnRadioSignalBroadcast.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleRadioSignalBroadcast);
+	CurrentGS->OnChapter1StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter1StageChanged);
+	CurrentGS->OnChapter2StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter2StageChanged);
+	CurrentGS->OnChapter3StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter3StageChanged);
+	CurrentGS->OnChapter4StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter4StageChanged);
+	CurrentGS->OnChapter5StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter5StageChanged);
+	CurrentGS->OnCh05FinaleCreditsReady.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleCh05FinaleCreditsReady);
+
+	if (bSwitchedWorld)
+	{
+		bChapterEndVisible = false;
+		bBadEndingVisible = false;
+		bCreditsVisible = false;
+		bInterludeAutoTraveled = false;
+		ActiveInterludeBeats.Reset();
+		CinematicCurtainAlpha = 0.0f;
+		SubtitleTimeRemaining = 0.0f;
+		SubtitleAlpha = 0.0f;
+		if (CinematicOverlayRoot.IsValid() && !bMainMenuVisible)
+		{
+			CinematicOverlayRoot->SetVisibility(EVisibility::Collapsed);
+		}
+		PurgeLegacyPrototypeWidgets();
+		UpdateInputModeForOverlays();
+
+		if (!bMainMenuVisible)
+		{
+			DetectCurrentChapterIntro();
+		}
+		if (AATPlayerController* PC = OwningATController.Get())
+		{
+			PC->RefreshChapterAmbientAudio();
+		}
 	}
 }
 
@@ -1606,6 +1653,8 @@ void UATCinematicUIWidget::DetectCurrentChapterIntro()
 void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	CheckAndBindCurrentGameState();
 
 	// 1. Chapter Intro Banner Fade (0..1s in, 1..4s hold, 4..5.2s out)
 	if (IntroTimer >= 0.0f && IntroBannerContainer.IsValid())
@@ -1716,12 +1765,12 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	if ((bChapterEndVisible || bBadEndingVisible || bCreditsVisible) && CinematicOverlayRoot.IsValid())
 	{
 		PurgeLegacyPrototypeWidgets();
-		CinematicCurtainAlpha = FMath::Min(1.0f, CinematicCurtainAlpha + InDeltaTime * 1.4f);
+		CinematicCurtainAlpha = FMath::Min(1.0f, CinematicCurtainAlpha + InDeltaTime * 2.4f);
 		CinematicOverlayRoot->SetRenderOpacity(CinematicCurtainAlpha);
 
 		if (CinematicCurtainBorder.IsValid())
 		{
-			const float CurtainBgAlpha = bCreditsVisible ? 0.62f : (bBadEndingVisible ? 0.88f : 0.44f);
+			const float CurtainBgAlpha = bCreditsVisible ? 0.50f : (bBadEndingVisible ? 0.86f : 0.24f);
 			CinematicCurtainBorder->SetBorderBackgroundColor(FLinearColor(0.012f, 0.014f, 0.020f, CurtainBgAlpha));
 		}
 
@@ -1739,16 +1788,10 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 				const FVector2D Pan = FMath::Lerp(Beat.PanStart, Beat.PanEnd, BeatAlpha);
 				CinematicArtworkImage->SetRenderTransform(FSlateRenderTransform(Zoom, Pan));
 
-				// Smooth cross-fade curve inside each beat
-				float ImgFade = 1.0f;
-				if (CurrentBeatElapsed < 0.45f)
-				{
-					ImgFade = FMath::Clamp(CurrentBeatElapsed / 0.45f, 0.0f, 1.0f);
-				}
-				else if (Beat.Duration - CurrentBeatElapsed < 0.35f)
-				{
-					ImgFade = FMath::Clamp((Beat.Duration - CurrentBeatElapsed) / 0.35f, 0.25f, 1.0f);
-				}
+				// Crisp entrance fade; hold full brightness for vivid animated scene clarity
+				const float ImgFade = (CurrentBeatElapsed < 0.35f)
+					? FMath::Lerp(0.35f, 1.0f, FMath::Clamp(CurrentBeatElapsed / 0.35f, 0.0f, 1.0f))
+					: 1.0f;
 				CinematicArtworkImage->SetRenderOpacity(ImgFade);
 			}
 
@@ -1901,6 +1944,9 @@ void UATCinematicUIWidget::HandleFocusedPrompt(AActor* FocusedActor, const FText
 
 void UATCinematicUIWidget::HandleNotebookData(UATNotebookComponent* NotebookComp)
 {
+	const bool bSameComp = (CachedNotebookComp.Get() == NotebookComp) && (NotebookComp != nullptr);
+	const int32 PrevCount = CachedEntries.Num();
+
 	CachedNotebookComp = NotebookComp;
 	if (NotebookComp)
 	{
@@ -1909,6 +1955,14 @@ void UATCinematicUIWidget::HandleNotebookData(UATNotebookComponent* NotebookComp
 	else
 	{
 		CachedEntries.Reset();
+	}
+
+	if (bSameComp && CachedEntries.Num() > PrevCount)
+	{
+		if (AATPlayerController* PC = OwningATController.Get())
+		{
+			PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Book_Page_1-2_Cue.Book_Page_1-2_Cue"), 0.42f, 1.0f);
+		}
 	}
 
 	RefreshNotebookEntriesUI();
@@ -2379,9 +2433,25 @@ void UATCinematicUIWidget::ApplyCurrentBeatVisuals()
 	}
 
 	const FATCinematicBeat& Beat = ActiveInterludeBeats[CurrentInterludeBeatIndex];
+	if (CinematicArtworkImage.IsValid())
+	{
+		CinematicArtworkImage->SetRenderTransform(FSlateRenderTransform(Beat.ZoomStart, Beat.PanStart));
+	}
+
+	FString BeatDots;
+	for (int32 i = 0; i < ActiveInterludeBeats.Num(); ++i)
+	{
+		if (i > 0)
+		{
+			BeatDots += TEXT("  ");
+		}
+		BeatDots += (i == CurrentInterludeBeatIndex) ? TEXT("\u25CF") : TEXT("\u25CB");
+	}
+	BeatDots += TEXT("   \u00B7   APART TOGETHER");
+
 	if (EndEyebrowText.IsValid())  { EndEyebrowText->SetText(FText::FromString(Beat.SceneTag)); }
 	if (EndHeadingText.IsValid())  { EndHeadingText->SetText(FText::FromString(Beat.Heading)); }
-	if (EndSubtitleText.IsValid()) { EndSubtitleText->SetText(FText::FromString(TEXT("APART TOGETHER"))); }
+	if (EndSubtitleText.IsValid()) { EndSubtitleText->SetText(FText::FromString(BeatDots)); }
 	if (EndEpigraphText.IsValid()) { EndEpigraphText->SetText(FText::FromString(Beat.Narration)); }
 }
 

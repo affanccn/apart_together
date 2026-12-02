@@ -127,12 +127,36 @@ void AATPlayerController::InitializeCinematicUI()
 	}
 }
 
+void AATPlayerController::EnsureCinematicUIActive()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (!CinematicUIWidget || !CinematicUIWidget->IsInViewport())
+	{
+		if (CinematicUIWidget)
+		{
+			CinematicUIWidget->RemoveFromParent();
+			CinematicUIWidget = nullptr;
+		}
+		InitializeCinematicUI();
+		RefreshChapterAmbientAudio();
+	}
+	else
+	{
+		CinematicUIWidget->CheckAndBindCurrentGameState();
+	}
+}
+
 void AATPlayerController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 
 	if (IsLocalController())
 	{
+		EnsureCinematicUIActive();
 		BindActivePawnComponents(InPawn);
 	}
 }
@@ -143,6 +167,7 @@ void AATPlayerController::AcknowledgePossession(APawn* P)
 
 	if (IsLocalController())
 	{
+		EnsureCinematicUIActive();
 		BindActivePawnComponents(P);
 	}
 }
@@ -153,6 +178,7 @@ void AATPlayerController::OnRep_Pawn()
 
 	if (IsLocalController())
 	{
+		EnsureCinematicUIActive();
 		BindActivePawnComponents(GetPawn());
 	}
 }
@@ -641,8 +667,34 @@ void AATPlayerController::StartChapterAmbientAudio()
 		{
 			AmbientAudioComponent->bAutoDestroy = false;
 			AmbientAudioComponent->bIsUISound = true;
+			ActiveAmbientMapName = MapName;
 		}
 	}
+}
+
+void AATPlayerController::RefreshChapterAmbientAudio()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	const UWorld* World = GetWorld();
+	const FString CurrentMap = World ? World->GetMapName() : FString();
+	if (AmbientAudioComponent && AmbientAudioComponent->IsPlaying() && ActiveAmbientMapName == CurrentMap)
+	{
+		return;
+	}
+
+	if (AmbientAudioComponent)
+	{
+		AmbientAudioComponent->Stop();
+		AmbientAudioComponent->DestroyComponent();
+		AmbientAudioComponent = nullptr;
+	}
+	ActiveAmbientMapName.Reset();
+
+	StartChapterAmbientAudio();
 }
 
 void AATPlayerController::ApplyMouseSensitivity(float NewSensitivity)

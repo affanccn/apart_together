@@ -7,6 +7,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/ATGameMode.h"
 #include "Core/ATGameState.h"
+#include "Core/ATPlayerController.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -147,9 +148,19 @@ void AATRailCabin::OnRep_MovementState()
 {
 	SetActorTickEnabled(bIsMoving && !bReachedDestination);
 
-	if (bIsMoving && CabinMoveSound)
+	if (bIsMoving)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, CabinMoveSound, GetActorLocation());
+		USoundBase* LiftSound = CabinMoveSound
+			? CabinMoveSound.Get()
+			: LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
+		if (LiftSound)
+		{
+			UGameplayStatics::PlaySound2D(
+				this,
+				LiftSound,
+				0.78f * AATPlayerController::GetGlobalMasterVolume(),
+				0.85f);
+		}
 	}
 }
 
@@ -278,7 +289,7 @@ void AATRailCabin::Tick(float DeltaTime)
 					AutoTravelTimerHandle,
 					this,
 					&AATRailCabin::OnAutoTravelToChapter2Timer,
-					FMath::Max(1.0f, AutoTravelDelaySeconds),
+					FMath::Max(16.0f, AutoTravelDelaySeconds),
 					false);
 			}
 		}
@@ -300,7 +311,7 @@ void AATRailCabin::Tick(float DeltaTime)
 					AutoTravelTimerHandle,
 					this,
 					&AATRailCabin::OnAutoTravelToChapter3Timer,
-					FMath::Max(1.0f, AutoTravelDelaySeconds),
+					FMath::Max(16.0f, AutoTravelDelaySeconds),
 					false);
 			}
 		}
@@ -322,7 +333,7 @@ void AATRailCabin::Tick(float DeltaTime)
 					AutoTravelTimerHandle,
 					this,
 					&AATRailCabin::OnAutoTravelToChapter4Timer,
-					FMath::Max(1.0f, AutoTravelDelaySeconds),
+					FMath::Max(16.0f, AutoTravelDelaySeconds),
 					false);
 			}
 		}
@@ -344,7 +355,7 @@ void AATRailCabin::Tick(float DeltaTime)
 					AutoTravelTimerHandle,
 					this,
 					&AATRailCabin::OnAutoTravelToChapter5Timer,
-					FMath::Max(1.0f, AutoTravelDelaySeconds),
+					FMath::Max(16.0f, AutoTravelDelaySeconds),
 					false);
 			}
 		}

@@ -2,6 +2,7 @@
 
 #include "Levels/Ch01/ATDialPanel.h"
 #include "Core/ATGameState.h"
+#include "Core/ATPlayerController.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Levels/Ch01/ATDialWheel.h"
@@ -76,8 +77,18 @@ void AATDialPanel::EvaluateCombinationAuthority()
 
 void AATDialPanel::OnRep_Solved()
 {
-	if (bSolved && SolvedSound)
+	if (bSolved)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, SolvedSound, GetActorLocation());
+		USoundBase* Sound = SolvedSound
+			? SolvedSound.Get()
+			: LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Magical_Interface_8-1_Cue.Magical_Interface_8-1_Cue"));
+		if (Sound)
+		{
+			UGameplayStatics::PlaySound2D(
+				this,
+				Sound,
+				0.85f * AATPlayerController::GetGlobalMasterVolume(),
+				1.0f);
+		}
 	}
 }

@@ -10,6 +10,7 @@
 #include "ATCinematicUIWidget.generated.h"
 
 class AActor;
+class AATGameState;
 class AATPlayerController;
 class SBorder;
 class SBox;
@@ -61,6 +62,7 @@ public:
 	void CloseSettingsPanel();
 	void AdvanceInterludeBeat();
 	void RefreshSettingsDisplay();
+	void CheckAndBindCurrentGameState();
 
 	bool IsNotebookOpen() const { return bNotebookOpen; }
 	bool IsChapterEndVisible() const { return bChapterEndVisible; }
@@ -288,7 +290,7 @@ private:
 	FText CurrentPromptText;
 
 	bool bBoundToController = false;
-	bool bBoundToGameState = false;
+	TWeakObjectPtr<AATGameState> BoundGameState;
 	FTimerHandle BindGameStateTimerHandle;
 
 	// Animation timers & alphas

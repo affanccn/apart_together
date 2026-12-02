@@ -76,6 +76,7 @@ public:
 	void QuitGameRequested();
 	void SetGameplayPaused(bool bPause);
 	void PlayUISound(const TCHAR* AssetPath, float Volume = 0.50f, float Pitch = 1.0f);
+	void RefreshChapterAmbientAudio();
 
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
 	FOnNotebookToggleRequested OnNotebookToggleRequested;
@@ -107,6 +108,7 @@ protected:
 	void StartChapterAmbientAudio();
 
 	void InitializeCinematicUI();
+	void EnsureCinematicUIActive();
 	void BindActivePawnComponents(APawn* NewPawn);
 	void UnbindActivePawnComponents();
 
@@ -167,6 +169,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> AmbientAudioComponent;
+
+	FString ActiveAmbientMapName;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UATCinematicUIWidget> CinematicUIWidget;

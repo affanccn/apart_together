@@ -3,6 +3,7 @@
 #include "Levels/Ch01/ATSyncedDoor.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/ATPlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
@@ -57,9 +58,16 @@ void AATSyncedDoor::OnRep_IsOpen()
 {
 	SetActorTickEnabled(true);
 
-	if (DoorMoveSound)
+	USoundBase* Sound = DoorMoveSound
+		? DoorMoveSound.Get()
+		: LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
+	if (Sound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, DoorMoveSound, GetActorLocation());
+		UGameplayStatics::PlaySound2D(
+			this,
+			Sound,
+			0.85f * AATPlayerController::GetGlobalMasterVolume(),
+			bIsOpen ? 1.0f : 0.85f);
 	}
 }
 

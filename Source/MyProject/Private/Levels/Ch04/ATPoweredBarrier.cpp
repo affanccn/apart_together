@@ -5,6 +5,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/ATGameState.h"
+#include "Core/ATPlayerController.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
@@ -103,8 +104,18 @@ void AATPoweredBarrier::ApplyPowerState(EATPowerAllocation Allocation, bool bPla
 		PoweredLight->SetIntensity(bIsPowered ? PoweredLightIntensity : UnpoweredLightIntensity);
 	}
 
-	if (bPlayAudio && PowerStateSound)
+	if (bPlayAudio)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, PowerStateSound, GetActorLocation());
+		USoundBase* Sound = PowerStateSound
+			? PowerStateSound.Get()
+			: LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
+		if (Sound)
+		{
+			UGameplayStatics::PlaySound2D(
+				this,
+				Sound,
+				0.78f * AATPlayerController::GetGlobalMasterVolume(),
+				bIsPowered ? 1.08f : 0.82f);
+		}
 	}
 }
