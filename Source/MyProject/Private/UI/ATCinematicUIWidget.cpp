@@ -850,6 +850,43 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 								]
 							]
 						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						[
+							SAssignNew(CreditsButtonBox, SBox)
+							.Visibility(EVisibility::Collapsed)
+							[
+								SNew(SHorizontalBox)
+								+ SHorizontalBox::Slot()
+								.AutoWidth()
+								.Padding(FMargin(0.0f, 0.0f, 12.0f, 0.0f))
+								[
+									SAssignNew(CreditsMenuButton, SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleReturnToMainMenuClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 11.0f, 160))
+										.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+										.Text(FText::FromString(TEXT("ANA MEN\u00dcYE D\u00d6N   [ESC]")))
+									]
+								]
+								+ SHorizontalBox::Slot()
+								.AutoWidth()
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleQuitClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 11.0f, 160))
+										.ColorAndOpacity(ATCinematicPalette::MutedSilver)
+										.Text(FText::FromString(TEXT("OYUNDAN \u00c7IK")))
+									]
+								]
+							]
+						]
 					]
 				]
 			]
@@ -1497,6 +1534,8 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	NextBeatButtonBox.Reset();
 	ContinueButtonBox.Reset();
 	RetryButtonBox.Reset();
+	CreditsButtonBox.Reset();
+	CreditsMenuButton.Reset();
 	MainMenuOverlayRoot.Reset();
 	MainMenuBackdropImage.Reset();
 	MainMenuNavBox.Reset();
@@ -2405,6 +2444,7 @@ void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 	if (NextBeatButtonBox.IsValid())   { NextBeatButtonBox->SetVisibility(EVisibility::Visible); }
 	if (ContinueButtonBox.IsValid())   { ContinueButtonBox->SetVisibility(EVisibility::Visible); }
 	if (RetryButtonBox.IsValid())      { RetryButtonBox->SetVisibility(EVisibility::Collapsed); }
+	if (CreditsButtonBox.IsValid())    { CreditsButtonBox->SetVisibility(EVisibility::Collapsed); }
 
 	if (CinematicArtworkImage.IsValid())
 	{
@@ -2527,6 +2567,7 @@ void UATCinematicUIWidget::ShowBadEndingScreen(EATCh05EndingType EndingType)
 	if (NextBeatButtonBox.IsValid())   { NextBeatButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (ContinueButtonBox.IsValid())   { ContinueButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (RetryButtonBox.IsValid())      { RetryButtonBox->SetVisibility(EVisibility::Visible); }
+	if (CreditsButtonBox.IsValid())    { CreditsButtonBox->SetVisibility(EVisibility::Collapsed); }
 
 	if (CinematicArtworkImage.IsValid())
 	{
@@ -2566,6 +2607,7 @@ void UATCinematicUIWidget::ShowFinaleCreditsScreen()
 	if (NextBeatButtonBox.IsValid())   { NextBeatButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (ContinueButtonBox.IsValid())   { ContinueButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (RetryButtonBox.IsValid())      { RetryButtonBox->SetVisibility(EVisibility::Collapsed); }
+	if (CreditsButtonBox.IsValid())    { CreditsButtonBox->SetVisibility(EVisibility::Visible); }
 
 	if (CinematicArtworkImage.IsValid())
 	{

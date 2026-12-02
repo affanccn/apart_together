@@ -14,6 +14,7 @@ class AATGameState;
 class AATPlayerController;
 class SBorder;
 class SBox;
+class SButton;
 class SEditableTextBox;
 class SImage;
 class SOverlay;
@@ -265,6 +266,8 @@ private:
 	TSharedPtr<SBox> NextBeatButtonBox;
 	TSharedPtr<SBox> ContinueButtonBox;
 	TSharedPtr<SBox> RetryButtonBox;
+	TSharedPtr<SBox> CreditsButtonBox;
+	TSharedPtr<SButton> CreditsMenuButton;
 
 	// Main Menu, Pause Menu & Shared Settings
 	TSharedPtr<SOverlay> MainMenuOverlayRoot;

@@ -174,6 +174,7 @@ protected:
 	void PlayCh05ReunionBeat3();
 	void PlayCh05ReunionBeat4();
 	void PlayCh05ReunionBeat5();
+	void PlayCh05FinaleCredits();
 
 	UPROPERTY(ReplicatedUsing = OnRep_Chapter1Stage, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	EATChapter1Stage Chapter1Stage = EATChapter1Stage::Awakening;
@@ -242,5 +243,5 @@ private:
 	FTimerHandle Ch05OverheatTimer;
 	FTimerHandle Ch05BalanceHoldTimer;
 	FTimerHandle Ch05EndingLine2Timer;
-	FTimerHandle Ch05ReunionTimers[5];
+	FTimerHandle Ch05ReunionTimers[6];
 };

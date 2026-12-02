@@ -455,10 +455,15 @@ void AATPlayerController::OnCloseOverlayPressed()
 		return;
 	}
 
+	if (CinematicUIWidget->IsCreditsVisible())
+	{
+		ReturnToMainMenu();
+		return;
+	}
+
 	if (!CinematicUIWidget->IsMainMenuVisible() &&
 		!CinematicUIWidget->IsChapterEndVisible() &&
-		!CinematicUIWidget->IsBadEndingVisible() &&
-		!CinematicUIWidget->IsCreditsVisible())
+		!CinematicUIWidget->IsBadEndingVisible())
 	{
 		CinematicUIWidget->TogglePauseMenu();
 	}

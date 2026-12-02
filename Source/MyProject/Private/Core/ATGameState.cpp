@@ -400,6 +400,7 @@ void AATGameState::TriggerReunionFinaleSequenceAuthority()
 		TM.SetTimer(Ch05ReunionTimers[2], this, &AATGameState::PlayCh05ReunionBeat3, 10.0f, false);
 		TM.SetTimer(Ch05ReunionTimers[3], this, &AATGameState::PlayCh05ReunionBeat4, 14.5f, false);
 		TM.SetTimer(Ch05ReunionTimers[4], this, &AATGameState::PlayCh05ReunionBeat5, 19.0f, false);
+		TM.SetTimer(Ch05ReunionTimers[5], this, &AATGameState::PlayCh05FinaleCredits, 25.8f, false);
 	}
 }
 
@@ -438,9 +439,13 @@ void AATGameState::PlayCh05ReunionBeat4()
 void AATGameState::PlayCh05ReunionBeat5()
 {
 	Multicast_BroadcastDialogue(
-		FText::FromString(TEXT("POST-CREDITS // KAYIT NO. 1")),
+		FText::FromString(TEXT("JENER\u0130K SONRASI // KAYIT NO. 1")),
 		FText::FromString(TEXT("Kay\u0131t No. 1 \u2014 Ba\u015far\u0131l\u0131. Eiren'in cebindeki pusula titreyip uzak bir \u015fehrin y\u00f6n\u00fcn\u00fc g\u00f6sterdi.")),
 		6.5f);
+}
+
+void AATGameState::PlayCh05FinaleCredits()
+{
 	Multicast_NotifyFinaleCreditsReady();
 }
 
