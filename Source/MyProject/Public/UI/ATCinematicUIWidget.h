@@ -13,11 +13,25 @@ class AActor;
 class AATPlayerController;
 class SBorder;
 class SBox;
+class SEditableTextBox;
+class SImage;
 class SOverlay;
 class SScrollBox;
 class STextBlock;
 class UATNotebookComponent;
 class UTexture2D;
+
+struct FATCinematicBeat
+{
+	FString SceneTag;
+	FString Heading;
+	FString Narration;
+	FVector2D PanStart = FVector2D::ZeroVector;
+	FVector2D PanEnd = FVector2D::ZeroVector;
+	float ZoomStart = 1.03f;
+	float ZoomEnd = 1.13f;
+	float Duration = 4.2f;
+};
 
 /**
  * PC-grade atmospheric steampunk-archaeological HUD, subtitle, journal, and chapter-end overlay
@@ -39,10 +53,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ApartTogether|UI")
 	void CloseNotebook();
 
+	void TogglePauseMenu();
+	void ClosePauseMenu();
+	void OpenMainMenu();
+	void DismissMainMenu();
+	void OpenSettingsPanel(bool bFromMainMenu);
+	void CloseSettingsPanel();
+	void AdvanceInterludeBeat();
+	void RefreshSettingsDisplay();
+
 	bool IsNotebookOpen() const { return bNotebookOpen; }
 	bool IsChapterEndVisible() const { return bChapterEndVisible; }
 	bool IsBadEndingVisible() const { return bBadEndingVisible; }
 	bool IsCreditsVisible() const { return bCreditsVisible; }
+	bool IsMainMenuVisible() const { return bMainMenuVisible; }
+	bool IsPauseMenuVisible() const { return bPauseMenuVisible; }
+	bool IsSettingsOpen() const { return bSettingsPanelVisible; }
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -64,11 +90,32 @@ protected:
 	void ShowChapterEndScreen(int32 CompletedChapterIndex);
 	void ShowBadEndingScreen(EATCh05EndingType EndingType);
 	void ShowFinaleCreditsScreen();
+	void ApplyCurrentBeatVisuals();
 
 	FReply HandleContinueChapterClicked();
+	FReply HandleNextBeatClicked();
 	FReply HandleRetryDecisionClicked();
 	FReply HandleCloseNotebookClicked();
 	FReply HandleShareEntryClicked();
+
+	// Main Menu & Pause Menu handlers
+	FReply HandleStartSoloClicked();
+	FReply HandleOpenCoopClicked();
+	FReply HandleOpenChaptersClicked();
+	FReply HandleBackToMainNavClicked();
+	FReply HandleHostCoopClicked();
+	FReply HandleJoinCoopClicked();
+	FReply HandleChapterSelectClicked(int32 ChapterIndex);
+	FReply HandleOpenSettingsFromMainClicked();
+	FReply HandleOpenSettingsFromPauseClicked();
+	FReply HandleCloseSettingsClicked();
+	FReply HandleResumeClicked();
+	FReply HandleRestartChapterClicked();
+	FReply HandleReturnToMainMenuClicked();
+	FReply HandleQuitClicked();
+	FReply HandleAdjustSensitivityClicked(float Delta);
+	FReply HandleAdjustVolumeClicked(float Delta);
+	FReply HandleSelectGraphicsPresetClicked(int32 PresetIndex);
 
 	UFUNCTION()
 	void HandleActiveRoleChanged(EATPlayerRole NewRole);
@@ -113,6 +160,21 @@ protected:
 	TObjectPtr<UTexture2D> KaelPortraitTex;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CineCh01Tex;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CineCh02Tex;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CineCh03Tex;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CineCh04Tex;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> CineCh05Tex;
+
+	UPROPERTY(Transient)
 	TWeakObjectPtr<AATPlayerController> OwningATController;
 
 	UPROPERTY(Transient)
@@ -142,6 +204,13 @@ private:
 	FSlateBrush KaelPortraitBrush;
 	FSlateBrush ActiveRolePortraitBrush;
 	FSlateBrush ActiveSpeakerPortraitBrush;
+
+	FSlateBrush CineCh01Brush;
+	FSlateBrush CineCh02Brush;
+	FSlateBrush CineCh03Brush;
+	FSlateBrush CineCh04Brush;
+	FSlateBrush CineCh05Brush;
+	FSlateBrush ActiveCineBrush;
 
 	FButtonStyle BrassOutlineButtonStyle;
 	FButtonStyle ParchmentEntryButtonStyle;
@@ -180,6 +249,7 @@ private:
 	TSharedPtr<SBox> NotebookShareButtonBox;
 
 	TSharedPtr<SOverlay> CinematicOverlayRoot;
+	TSharedPtr<SImage> CinematicArtworkImage;
 	TSharedPtr<SBorder> CinematicCurtainBorder;
 	TSharedPtr<SBorder> CinematicLetterboxTop;
 	TSharedPtr<SBorder> CinematicLetterboxBottom;
@@ -189,8 +259,26 @@ private:
 	TSharedPtr<STextBlock> EndEpigraphText;
 	TSharedPtr<SBox> EndProgressTrackBox;
 	TSharedPtr<SBox> EndProgressFillBox;
+	TSharedPtr<SBox> NextBeatButtonBox;
 	TSharedPtr<SBox> ContinueButtonBox;
 	TSharedPtr<SBox> RetryButtonBox;
+
+	// Main Menu, Pause Menu & Shared Settings
+	TSharedPtr<SOverlay> MainMenuOverlayRoot;
+	TSharedPtr<SImage> MainMenuBackdropImage;
+	TSharedPtr<SBox> MainMenuNavBox;
+	TSharedPtr<SBox> MainMenuCoopBox;
+	TSharedPtr<SBox> MainMenuChaptersBox;
+	TSharedPtr<SEditableTextBox> CoopIPTextBox;
+
+	TSharedPtr<SOverlay> PauseMenuOverlayRoot;
+
+	TSharedPtr<SBorder> SettingsOverlayRoot;
+	TSharedPtr<STextBlock> SensValueText;
+	TSharedPtr<SBox> SensFillBox;
+	TSharedPtr<STextBlock> VolValueText;
+	TSharedPtr<SBox> VolFillBox;
+	TSharedPtr<STextBlock> GfxPresetText;
 
 	// Runtime UI state
 	EATPlayerRole CurrentRole = EATPlayerRole::None;
@@ -218,5 +306,16 @@ private:
 	bool bCreditsVisible = false;
 	float CinematicCurtainAlpha = 0.0f;
 	float ChapterEndAutoElapsed = 0.0f;
-	float ChapterEndAutoTotal = 6.0f;
+	float ChapterEndAutoTotal = 12.6f;
+
+	TArray<FATCinematicBeat> ActiveInterludeBeats;
+	int32 CurrentInterludeBeatIndex = 0;
+	float CurrentBeatElapsed = 0.0f;
+	bool bInterludeAutoTraveled = false;
+
+	bool bMainMenuVisible = false;
+	bool bPauseMenuVisible = false;
+	bool bSettingsPanelVisible = false;
+	bool bSettingsOpenedFromMainMenu = false;
+	float MainMenuKenBurnsTime = 0.0f;
 };

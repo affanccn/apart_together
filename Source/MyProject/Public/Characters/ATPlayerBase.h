@@ -179,4 +179,7 @@ private:
 	FTimerHandle LedgeExhaustionTimerHandle;
 	double LastStrainSoundLocalTime = -10.0;
 	double LastSteamPulseLocalTime = -10.0;
+	float HeadBobPhase = 0.0f;
+	float FootstepTimer = 0.1f;
+	bool bLanternAudioInitialized = false;
 };

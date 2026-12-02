@@ -1,23 +1,34 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Core/ATPlayerController.h"
+#include "AudioDevice.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Characters/ATPlayerBase.h"
+#include "Components/AudioComponent.h"
 #include "Core/ATGameMode.h"
 #include "Core/ATGameState.h"
-#include "Characters/ATPlayerBase.h"
-#include "Systems/Interaction/ATInteractionComponent.h"
-#include "Systems/Notebook/ATNotebookComponent.h"
-#include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "GameFramework/GameUserSettings.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
-#include "Engine/LocalPlayer.h"
-#include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
+#include "Kismet/KismetSystemLibrary.h"
 #include "MyProject.h"
+#include "Sound/SoundBase.h"
+#include "Systems/Interaction/ATInteractionComponent.h"
+#include "Systems/Notebook/ATNotebookComponent.h"
+#include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
 #include "TimerManager.h"
 #include "UI/ATCinematicUIWidget.h"
+
+float AATPlayerController::GlobalMouseSensitivity = 1.0f;
+float AATPlayerController::GlobalMasterVolume = 0.85f;
+int32 AATPlayerController::GlobalGraphicsPreset = 1;
+bool AATPlayerController::bMainMenuShownThisSession = false;
 
 AATPlayerController::AATPlayerController()
 {
@@ -50,6 +61,8 @@ void AATPlayerController::BeginPlay()
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 	BindActivePawnComponents(GetPawn());
+	StartChapterAmbientAudio();
+	ApplyMasterVolume(GlobalMasterVolume);
 
 	if (UWorld* World = GetWorld())
 	{
@@ -59,6 +72,12 @@ void AATPlayerController::BeginPlay()
 
 void AATPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (AmbientAudioComponent)
+	{
+		AmbientAudioComponent->Stop();
+		AmbientAudioComponent->DestroyComponent();
+		AmbientAudioComponent = nullptr;
+	}
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(InitUITimerHandle);
@@ -292,6 +311,7 @@ void AATPlayerController::SetupInputComponent()
 
 	InputComponent->BindKey(EKeys::F, IE_Pressed, this, &AATPlayerController::OnLanternTogglePressed);
 	InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AATPlayerController::OnChapterContinuePressed);
+	InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AATPlayerController::OnSpaceBarPressed);
 	InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AATPlayerController::OnRetryDecisionPressed);
 	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed);
 
@@ -327,6 +347,7 @@ void AATPlayerController::OnInteractPressed()
 void AATPlayerController::OnWalkiePressed()
 {
 	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Pressed (Pawn=%s)"), *GetNameSafe(GetPawn()));
+	PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Sci-Fi_Interface_8-1_Cue.Sci-Fi_Interface_8-1_Cue"), 0.28f, 1.18f);
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
@@ -339,6 +360,7 @@ void AATPlayerController::OnWalkiePressed()
 void AATPlayerController::OnWalkieReleased()
 {
 	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Released (Pawn=%s)"), *GetNameSafe(GetPawn()));
+	PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Sci-Fi_Interface_8-1_Cue.Sci-Fi_Interface_8-1_Cue"), 0.22f, 0.86f);
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
@@ -371,6 +393,14 @@ void AATPlayerController::OnChapterContinuePressed()
 	}
 }
 
+void AATPlayerController::OnSpaceBarPressed()
+{
+	if (CinematicUIWidget && CinematicUIWidget->IsChapterEndVisible())
+	{
+		CinematicUIWidget->AdvanceInterludeBeat();
+	}
+}
+
 void AATPlayerController::OnRetryDecisionPressed()
 {
 	if (CinematicUIWidget && CinematicUIWidget->IsBadEndingVisible())
@@ -381,9 +411,29 @@ void AATPlayerController::OnRetryDecisionPressed()
 
 void AATPlayerController::OnCloseOverlayPressed()
 {
-	if (CinematicUIWidget && CinematicUIWidget->IsNotebookOpen())
+	if (!CinematicUIWidget)
+	{
+		return;
+	}
+
+	if (CinematicUIWidget->IsNotebookOpen())
 	{
 		CinematicUIWidget->CloseNotebook();
+		return;
+	}
+
+	if (CinematicUIWidget->IsSettingsOpen())
+	{
+		CinematicUIWidget->CloseSettingsPanel();
+		return;
+	}
+
+	if (!CinematicUIWidget->IsMainMenuVisible() &&
+		!CinematicUIWidget->IsChapterEndVisible() &&
+		!CinematicUIWidget->IsBadEndingVisible() &&
+		!CinematicUIWidget->IsCreditsVisible())
+	{
+		CinematicUIWidget->TogglePauseMenu();
 	}
 }
 
@@ -531,6 +581,173 @@ void AATPlayerController::Server_RequestTravelToNextChapter_Implementation()
 		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
 		{
 			ATGM->TravelToNextChapterAuthority();
+		}
+	}
+}
+
+bool AATPlayerController::ShouldShowMainMenuOnStart() const
+{
+	if (bMainMenuShownThisSession)
+	{
+		return false;
+	}
+
+	const UWorld* World = GetWorld();
+	const FString MapName = World ? World->GetMapName() : FString();
+	return MapName.Contains(TEXT("Ch01"));
+}
+
+void AATPlayerController::PlayUISound(const TCHAR* AssetPath, float Volume, float Pitch)
+{
+	if (!IsLocalController() || !AssetPath)
+	{
+		return;
+	}
+
+	if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, AssetPath))
+	{
+		UGameplayStatics::PlaySound2D(this, Sound, Volume * GlobalMasterVolume, Pitch);
+	}
+}
+
+void AATPlayerController::StartChapterAmbientAudio()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	const UWorld* World = GetWorld();
+	const FString MapName = World ? World->GetMapName() : FString();
+	const TCHAR* CuePath = TEXT("/Game/Free_Sounds_Pack/cue/Ambient_Wind_Loop_1_Cue.Ambient_Wind_Loop_1_Cue");
+	float BaseVol = 0.16f;
+
+	if (MapName.Contains(TEXT("Ch02")))
+	{
+		CuePath = TEXT("/Game/Free_Sounds_Pack/cue/Fire_Burning_Loop_2_Cue.Fire_Burning_Loop_2_Cue");
+		BaseVol = 0.14f;
+	}
+	else if (MapName.Contains(TEXT("Ch03")))
+	{
+		CuePath = TEXT("/Game/Free_Sounds_Pack/cue/Underwater_01_Cue.Underwater_01_Cue");
+		BaseVol = 0.13f;
+	}
+
+	if (USoundBase* AmbientSound = LoadObject<USoundBase>(nullptr, CuePath))
+	{
+		AmbientAudioComponent = UGameplayStatics::SpawnSound2D(this, AmbientSound, BaseVol * GlobalMasterVolume);
+		if (AmbientAudioComponent)
+		{
+			AmbientAudioComponent->bAutoDestroy = false;
+			AmbientAudioComponent->bIsUISound = true;
+		}
+	}
+}
+
+void AATPlayerController::ApplyMouseSensitivity(float NewSensitivity)
+{
+	GlobalMouseSensitivity = FMath::Clamp(NewSensitivity, 0.3f, 2.5f);
+}
+
+void AATPlayerController::ApplyMasterVolume(float NewVolume)
+{
+	GlobalMasterVolume = FMath::Clamp(NewVolume, 0.0f, 1.0f);
+	if (UWorld* World = GetWorld())
+	{
+		if (FAudioDevice* AudioDev = World->GetAudioDeviceRaw())
+		{
+			AudioDev->SetTransientPrimaryVolume(GlobalMasterVolume);
+		}
+	}
+}
+
+void AATPlayerController::ApplyGraphicsPreset(int32 PresetIndex)
+{
+	GlobalGraphicsPreset = FMath::Clamp(PresetIndex, 0, 2);
+	if (UGameUserSettings* UserSettings = UGameUserSettings::GetGameUserSettings())
+	{
+		const int32 ScalabilityLevel = (GlobalGraphicsPreset == 0) ? 0 : (GlobalGraphicsPreset == 1 ? 1 : 2);
+		UserSettings->SetOverallScalabilityLevel(ScalabilityLevel);
+		UserSettings->ApplySettings(false);
+	}
+
+	const TCHAR* ScreenPctCmd = (GlobalGraphicsPreset == 0)
+		? TEXT("r.ScreenPercentage 70")
+		: (GlobalGraphicsPreset == 1 ? TEXT("r.ScreenPercentage 80") : TEXT("r.ScreenPercentage 95"));
+	ConsoleCommand(ScreenPctCmd, false);
+}
+
+void AATPlayerController::HostCoopSession()
+{
+	bMainMenuShownThisSession = true;
+	SetGameplayPaused(false);
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/ApartTogether/Levels/Ch01_Awakening/Lvl_Ch01_Awakening")), true, TEXT("listen"));
+}
+
+void AATPlayerController::JoinCoopSession(const FString& IPAddress)
+{
+	const FString CleanIP = IPAddress.TrimStartAndEnd();
+	if (CleanIP.IsEmpty())
+	{
+		return;
+	}
+
+	bMainMenuShownThisSession = true;
+	SetGameplayPaused(false);
+	ClientTravel(CleanIP, TRAVEL_Absolute);
+}
+
+void AATPlayerController::TravelToChapterByIndex(int32 ChapterIndex)
+{
+	bMainMenuShownThisSession = true;
+	SetGameplayPaused(false);
+
+	switch (ChapterIndex)
+	{
+	case 2: RequestTravelToChapter2(); break;
+	case 3: RequestTravelToChapter3(); break;
+	case 4: RequestTravelToChapter4(); break;
+	case 5: RequestTravelToChapter5(); break;
+	default:
+		UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/ApartTogether/Levels/Ch01_Awakening/Lvl_Ch01_Awakening")), true, TEXT("listen"));
+		break;
+	}
+}
+
+void AATPlayerController::RestartCurrentChapter()
+{
+	SetGameplayPaused(false);
+	if (const UWorld* World = GetWorld())
+	{
+		const FString CurrentMap = World->GetMapName();
+		if (CurrentMap.Contains(TEXT("Ch02")))      { TravelToChapterByIndex(2); return; }
+		if (CurrentMap.Contains(TEXT("Ch03")))      { TravelToChapterByIndex(3); return; }
+		if (CurrentMap.Contains(TEXT("Ch04")))      { TravelToChapterByIndex(4); return; }
+		if (CurrentMap.Contains(TEXT("Ch05")))      { TravelToChapterByIndex(5); return; }
+	}
+	TravelToChapterByIndex(1);
+}
+
+void AATPlayerController::ReturnToMainMenu()
+{
+	bMainMenuShownThisSession = false;
+	SetGameplayPaused(false);
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/ApartTogether/Levels/Ch01_Awakening/Lvl_Ch01_Awakening")), true, TEXT(""));
+}
+
+void AATPlayerController::QuitGameRequested()
+{
+	SetGameplayPaused(false);
+	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
+
+void AATPlayerController::SetGameplayPaused(bool bPause)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (World->GetNetMode() == NM_Standalone)
+		{
+			SetPause(bPause);
 		}
 	}
 }

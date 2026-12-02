@@ -11,8 +11,10 @@ class AActor;
 class AATPlayerBase;
 class UATCinematicUIWidget;
 class UATNotebookComponent;
+class UAudioComponent;
 class UInputAction;
 class UInputMappingContext;
+class USoundBase;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnNotebookToggleRequested);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnATActiveRoleChanged, EATPlayerRole, NewRole);
@@ -56,6 +58,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Progression")
 	void RequestTravelToNextChapter();
 
+	// Runtime Settings, Menu Actions & Audio Helpers
+	static float GetGlobalMouseSensitivity() { return GlobalMouseSensitivity; }
+	static float GetGlobalMasterVolume() { return GlobalMasterVolume; }
+	static int32 GetGlobalGraphicsPreset() { return GlobalGraphicsPreset; }
+	static void MarkMainMenuDismissed() { bMainMenuShownThisSession = true; }
+	bool ShouldShowMainMenuOnStart() const;
+
+	void ApplyMouseSensitivity(float NewSensitivity);
+	void ApplyMasterVolume(float NewVolume);
+	void ApplyGraphicsPreset(int32 PresetIndex);
+	void HostCoopSession();
+	void JoinCoopSession(const FString& IPAddress);
+	void TravelToChapterByIndex(int32 ChapterIndex);
+	void RestartCurrentChapter();
+	void ReturnToMainMenu();
+	void QuitGameRequested();
+	void SetGameplayPaused(bool bPause);
+	void PlayUISound(const TCHAR* AssetPath, float Volume = 0.50f, float Pitch = 1.0f);
+
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")
 	FOnNotebookToggleRequested OnNotebookToggleRequested;
 
@@ -79,8 +100,11 @@ protected:
 	void OnLanternTogglePressed();
 	void OnDebugSwitchRolePressed();
 	void OnChapterContinuePressed();
+	void OnSpaceBarPressed();
 	void OnRetryDecisionPressed();
 	void OnCloseOverlayPressed();
+
+	void StartChapterAmbientAudio();
 
 	void InitializeCinematicUI();
 	void BindActivePawnComponents(APawn* NewPawn);
@@ -132,9 +156,17 @@ protected:
 	TObjectPtr<UInputAction> DebugSwitchRoleAction;
 
 private:
+	static float GlobalMouseSensitivity;
+	static float GlobalMasterVolume;
+	static int32 GlobalGraphicsPreset;
+	static bool bMainMenuShownThisSession;
+
 	bool bInputContextsInitialized = false;
 	TWeakObjectPtr<AATPlayerBase> BoundPawn;
 	FTimerHandle InitUITimerHandle;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> AmbientAudioComponent;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UATCinematicUIWidget> CinematicUIWidget;

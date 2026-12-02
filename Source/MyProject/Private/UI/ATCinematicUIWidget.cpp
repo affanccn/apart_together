@@ -13,6 +13,7 @@
 #include "TimerManager.h"
 #include "Widgets/Images/SImage.h"
 #include "Widgets/Input/SButton.h"
+#include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
 #include "Widgets/Layout/SScrollBox.h"
@@ -77,20 +78,33 @@ void UATCinematicUIWidget::InitBrushesAndStyles()
 	EirenPortraitTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Textures/T_Portrait_Eiren.T_Portrait_Eiren"));
 	KaelPortraitTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Textures/T_Portrait_Kael.T_Portrait_Kael"));
 
-	auto SetupPortraitBrush = [](FSlateBrush& Brush, UTexture2D* Tex, float Size)
+	CineCh01Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch01_Ascent.T_Cine_Ch01_Ascent"));
+	CineCh02Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch02_Descent.T_Cine_Ch02_Descent"));
+	CineCh03Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch03_Truth.T_Cine_Ch03_Truth"));
+	CineCh04Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch04_Core.T_Cine_Ch04_Core"));
+	CineCh05Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch05_Reunion.T_Cine_Ch05_Reunion"));
+
+	auto SetupTexBrush = [](FSlateBrush& Brush, UTexture2D* Tex, float Width, float Height)
 	{
 		Brush = FSlateBrush();
 		Brush.DrawAs = ESlateBrushDrawType::Image;
 		Brush.ImageType = ESlateBrushImageType::FullColor;
 		Brush.Tiling = ESlateBrushTileType::NoTile;
-		Brush.SetImageSize(FVector2f(Size, Size));
+		Brush.SetImageSize(FVector2f(Width, Height));
 		Brush.SetResourceObject(Tex);
 	};
 
-	SetupPortraitBrush(EirenPortraitBrush, EirenPortraitTex, 56.0f);
-	SetupPortraitBrush(KaelPortraitBrush, KaelPortraitTex, 56.0f);
+	SetupTexBrush(EirenPortraitBrush, EirenPortraitTex, 56.0f, 56.0f);
+	SetupTexBrush(KaelPortraitBrush, KaelPortraitTex, 56.0f, 56.0f);
 	ActiveRolePortraitBrush = EirenPortraitBrush;
 	ActiveSpeakerPortraitBrush = EirenPortraitBrush;
+
+	SetupTexBrush(CineCh01Brush, CineCh01Tex, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh02Brush, CineCh02Tex, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh03Brush, CineCh03Tex, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh04Brush, CineCh04Tex, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh05Brush, CineCh05Tex, 1280.0f, 720.0f);
+	ActiveCineBrush = CineCh01Brush;
 
 	BrassOutlineButtonStyle = FButtonStyle()
 		.SetNormal(FSlateRoundedBoxBrush(FLinearColor(0.05f, 0.06f, 0.08f, 0.90f), 2.0f, ATCinematicPalette::BrassGold, 1.2f))
@@ -607,7 +621,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		]
 
 		// ============================================================
-		// 8. FULLSCREEN: CINEMATIC CHAPTER END / BAD ENDING / CREDITS
+		// 8. FULLSCREEN: ANIMATED FILM INTERLUDE / BAD ENDING / CREDITS
 		// ============================================================
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Fill)
@@ -615,12 +629,25 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		[
 			SAssignNew(CinematicOverlayRoot, SOverlay)
 			.Visibility(EVisibility::Collapsed)
-			// Dark curtain backdrop
+			.Clipping(EWidgetClipping::ClipToBounds)
+			// Fullscreen Ken Burns Painted / Graded Film Backdrop
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Fill)
+			.VAlign(VAlign_Fill)
+			[
+				SAssignNew(CinematicArtworkImage, SImage)
+				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+				.Image_Lambda([WeakThis = TWeakObjectPtr<UATCinematicUIWidget>(this)]() -> const FSlateBrush*
+				{
+					return WeakThis.IsValid() ? &WeakThis->ActiveCineBrush : FCoreStyle::Get().GetDefaultBrush();
+				})
+			]
+			// Dark atmospheric obsidian vignette over the painting so subtitles shine
 			+ SOverlay::Slot()
 			[
 				SAssignNew(CinematicCurtainBorder, SBorder)
 				.BorderImage(&CurtainBrush)
-				.BorderBackgroundColor(FLinearColor(0.014f, 0.016f, 0.022f, 0.86f))
+				.BorderBackgroundColor(FLinearColor(0.012f, 0.014f, 0.020f, 0.44f))
 			]
 			// Top letterbox bar
 			+ SOverlay::Slot()
@@ -631,7 +658,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 				.BorderImage(&LetterboxBrush)
 				[
 					SNew(SBox)
-					.HeightOverride(84.0f)
+					.HeightOverride(76.0f)
 				]
 			]
 			// Bottom letterbox bar
@@ -643,157 +670,716 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 				.BorderImage(&LetterboxBrush)
 				[
 					SNew(SBox)
-					.HeightOverride(84.0f)
+					.HeightOverride(76.0f)
 				]
 			]
-			// Centered editorial card
+			// Lower-middle film caption & controls card
 			+ SOverlay::Slot()
 			.HAlign(HAlign_Center)
-			.VAlign(VAlign_Center)
+			.VAlign(VAlign_Bottom)
+			.Padding(FMargin(40.0f, 0.0f, 40.0f, 108.0f))
 			[
 				SNew(SBox)
-				.MaxDesiredWidth(780.0f)
+				.MaxDesiredWidth(840.0f)
 				[
-					SNew(SVerticalBox)
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
+					SNew(SBorder)
+					.BorderImage(&SubtitlePanelBrush)
+					.Padding(FMargin(36.0f, 24.0f))
 					[
-						SAssignNew(EndEyebrowText, STextBlock)
-						.Font(MakeATFont("Bold", 11.0f, 380))
-						.ColorAndOpacity(ATCinematicPalette::BrassGold)
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
-					.Padding(FMargin(0.0f, 14.0f, 0.0f, 14.0f))
-					[
-						SNew(SHorizontalBox)
-						+ SHorizontalBox::Slot()
-						.AutoWidth()
-						.VAlign(VAlign_Center)
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
 						[
-							SNew(SBox)
-							.WidthOverride(130.0f)
-							.HeightOverride(1.0f)
-							[
-								SNew(SImage)
-								.Image(&BrassHairlineBrush)
-							]
-						]
-						+ SHorizontalBox::Slot()
-						.AutoWidth()
-						.VAlign(VAlign_Center)
-						.Padding(FMargin(14.0f, 0.0f))
-						[
-							SNew(STextBlock)
-							.Font(MakeATFont("Regular", 11.0f, 0))
+							SAssignNew(EndEyebrowText, STextBlock)
+							.Font(MakeATFont("Bold", 11.0f, 380))
 							.ColorAndOpacity(ATCinematicPalette::BrassGold)
-							.Text(FText::FromString(TEXT("\u25c6")))
 						]
-						+ SHorizontalBox::Slot()
-						.AutoWidth()
-						.VAlign(VAlign_Center)
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						.Padding(FMargin(0.0f, 10.0f, 0.0f, 10.0f))
 						[
-							SNew(SBox)
-							.WidthOverride(130.0f)
-							.HeightOverride(1.0f)
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot()
+							.AutoWidth()
+							.VAlign(VAlign_Center)
 							[
-								SNew(SImage)
-								.Image(&BrassHairlineBrush)
+								SNew(SBox)
+								.WidthOverride(110.0f)
+								.HeightOverride(1.0f)
+								[
+									SNew(SImage)
+									.Image(&BrassHairlineBrush)
+								]
 							]
-						]
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
-					[
-						SAssignNew(EndHeadingText, STextBlock)
-						.Font(MakeATFont("Light", 28.0f, 240))
-						.ColorAndOpacity(ATCinematicPalette::WarmIvory)
-						.Justification(ETextJustify::Center)
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
-					.Padding(FMargin(0.0f, 10.0f, 0.0f, 0.0f))
-					[
-						SAssignNew(EndSubtitleText, STextBlock)
-						.Font(MakeATFont("Regular", 14.0f, 40))
-						.ColorAndOpacity(ATCinematicPalette::MutedSilver)
-						.AutoWrapText(true)
-						.Justification(ETextJustify::Center)
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
-					.Padding(FMargin(0.0f, 18.0f, 0.0f, 26.0f))
-					[
-						SAssignNew(EndEpigraphText, STextBlock)
-						.Font(MakeATFont("Italic", 13.0f, 20))
-						.ColorAndOpacity(FLinearColor(0.84f, 0.78f, 0.64f, 0.90f))
-						.AutoWrapText(true)
-						.Justification(ETextJustify::Center)
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
-					.Padding(FMargin(0.0f, 0.0f, 0.0f, 22.0f))
-					[
-						SAssignNew(EndProgressTrackBox, SBox)
-						.WidthOverride(260.0f)
-						.HeightOverride(2.5f)
-						.Visibility(EVisibility::Collapsed)
-						[
-							SNew(SBorder)
-							.BorderImage(&TensionTrackBrush)
-							.Padding(FMargin(0.0f))
-							.HAlign(HAlign_Left)
+							+ SHorizontalBox::Slot()
+							.AutoWidth()
+							.VAlign(VAlign_Center)
+							.Padding(FMargin(14.0f, 0.0f))
 							[
-								SAssignNew(EndProgressFillBox, SBox)
-								.WidthOverride(260.0f)
+								SNew(STextBlock)
+								.Font(MakeATFont("Regular", 10.0f, 0))
+								.ColorAndOpacity(ATCinematicPalette::BrassGold)
+								.Text(FText::FromString(TEXT("\u25c6")))
+							]
+							+ SHorizontalBox::Slot()
+							.AutoWidth()
+							.VAlign(VAlign_Center)
+							[
+								SNew(SBox)
+								.WidthOverride(110.0f)
+								.HeightOverride(1.0f)
 								[
 									SNew(SImage)
 									.Image(&BrassHairlineBrush)
 								]
 							]
 						]
-					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
-					[
-						SAssignNew(ContinueButtonBox, SBox)
-						.Visibility(EVisibility::Collapsed)
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
 						[
-							SNew(SButton)
-							.ButtonStyle(&BrassOutlineButtonStyle)
-							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleContinueChapterClicked))
+							SAssignNew(EndHeadingText, STextBlock)
+							.Font(MakeATFont("Light", 24.0f, 220))
+							.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+							.Justification(ETextJustify::Center)
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						.Padding(FMargin(0.0f, 8.0f, 0.0f, 0.0f))
+						[
+							SAssignNew(EndSubtitleText, STextBlock)
+							.Font(MakeATFont("Regular", 13.0f, 40))
+							.ColorAndOpacity(ATCinematicPalette::MutedSilver)
+							.AutoWrapText(true)
+							.Justification(ETextJustify::Center)
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						.Padding(FMargin(0.0f, 12.0f, 0.0f, 18.0f))
+						[
+							SAssignNew(EndEpigraphText, STextBlock)
+							.Font(MakeATFont("Italic", 13.0f, 20))
+							.ColorAndOpacity(FLinearColor(0.92f, 0.87f, 0.74f, 0.96f))
+							.AutoWrapText(true)
+							.Justification(ETextJustify::Center)
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						.Padding(FMargin(0.0f, 0.0f, 0.0f, 16.0f))
+						[
+							SAssignNew(EndProgressTrackBox, SBox)
+							.WidthOverride(360.0f)
+							.HeightOverride(3.0f)
+							.Visibility(EVisibility::Collapsed)
 							[
-								SNew(STextBlock)
-								.Font(MakeATFont("Bold", 11.0f, 180))
-								.ColorAndOpacity(ATCinematicPalette::WarmIvory)
-								.Text(FText::FromString(TEXT("SONRAK\u0130 B\u00d6L\u00dcME GE\u00c7   \u2192   [ENTER]")))
+								SNew(SBorder)
+								.BorderImage(&TensionTrackBrush)
+								.Padding(FMargin(0.0f))
+								.HAlign(HAlign_Left)
+								[
+									SAssignNew(EndProgressFillBox, SBox)
+									.WidthOverride(360.0f)
+									[
+										SNew(SImage)
+										.Image(&BrassHairlineBrush)
+									]
+								]
+							]
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						[
+							SNew(SHorizontalBox)
+							+ SHorizontalBox::Slot()
+							.AutoWidth()
+							.Padding(FMargin(0.0f, 0.0f, 12.0f, 0.0f))
+							[
+								SAssignNew(NextBeatButtonBox, SBox)
+								.Visibility(EVisibility::Collapsed)
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleNextBeatClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 10.5f, 150))
+										.ColorAndOpacity(ATCinematicPalette::BrassGold)
+										.Text(FText::FromString(TEXT("SONRAK\u0130 SAHNE   [SPACE]")))
+									]
+								]
+							]
+							+ SHorizontalBox::Slot()
+							.AutoWidth()
+							[
+								SAssignNew(ContinueButtonBox, SBox)
+								.Visibility(EVisibility::Collapsed)
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleContinueChapterClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 10.5f, 160))
+										.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+										.Text(FText::FromString(TEXT("B\u00d6L\u00dcME GE\u00c7 / ATLA   \u2192   [ENTER]")))
+									]
+								]
+							]
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						[
+							SAssignNew(RetryButtonBox, SBox)
+							.Visibility(EVisibility::Collapsed)
+							[
+								SNew(SButton)
+								.ButtonStyle(&BrassOutlineButtonStyle)
+								.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleRetryDecisionClicked))
+								[
+									SNew(STextBlock)
+									.Font(MakeATFont("Bold", 11.0f, 180))
+									.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+									.Text(FText::FromString(TEXT("SON KONTROL NOKTASINDAN TEKRAR DENE   [R]")))
+								]
 							]
 						]
 					]
-					+ SVerticalBox::Slot()
-					.AutoHeight()
-					.HAlign(HAlign_Center)
+				]
+			]
+		]
+
+		// ============================================================
+		// 9. ESC PAUSE MENU OVERLAY
+		// ============================================================
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Fill)
+		.VAlign(VAlign_Fill)
+		[
+			SAssignNew(PauseMenuOverlayRoot, SOverlay)
+			.Visibility(EVisibility::Collapsed)
+			+ SOverlay::Slot()
+			[
+				SNew(SBorder)
+				.BorderImage(&DimScrimBrush)
+			]
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
+			[
+				SNew(SBox)
+				.WidthOverride(420.0f)
+				[
+					SNew(SBorder)
+					.BorderImage(&ObsidianCardBrush)
+					.Padding(FMargin(32.0f, 28.0f))
 					[
-						SAssignNew(RetryButtonBox, SBox)
-						.Visibility(EVisibility::Collapsed)
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						[
+							SNew(STextBlock)
+							.Font(MakeATFont("Bold", 10.5f, 340))
+							.ColorAndOpacity(ATCinematicPalette::BrassGold)
+							.Text(FText::FromString(TEXT("A P A R T   T O G E T H E R")))
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						.Padding(FMargin(0.0f, 6.0f, 0.0f, 16.0f))
+						[
+							SNew(STextBlock)
+							.Font(MakeATFont("Light", 20.0f, 200))
+							.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+							.Text(FText::FromString(TEXT("OYUN DURAKLATILDI")))
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 						[
 							SNew(SButton)
 							.ButtonStyle(&BrassOutlineButtonStyle)
-							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleRetryDecisionClicked))
+							.HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleResumeClicked))
 							[
 								SNew(STextBlock)
-								.Font(MakeATFont("Bold", 11.0f, 180))
+								.Font(MakeATFont("Bold", 11.5f, 160))
 								.ColorAndOpacity(ATCinematicPalette::WarmIvory)
-								.Text(FText::FromString(TEXT("SON KONTROL NOKTASINDAN TEKRAR DENE   [R]")))
+								.Text(FText::FromString(TEXT("DEVAM ET")))
 							]
 						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+						[
+							SNew(SButton)
+							.ButtonStyle(&BrassOutlineButtonStyle)
+							.HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleOpenSettingsFromPauseClicked))
+							[
+								SNew(STextBlock)
+								.Font(MakeATFont("Bold", 11.5f, 160))
+								.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+								.Text(FText::FromString(TEXT("AYARLAR")))
+							]
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+						[
+							SNew(SButton)
+							.ButtonStyle(&BrassOutlineButtonStyle)
+							.HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleRestartChapterClicked))
+							[
+								SNew(STextBlock)
+								.Font(MakeATFont("Bold", 11.5f, 160))
+								.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+								.Text(FText::FromString(TEXT("B\u00d6L\u00dcM\u00dc YEN\u0130DEN BA\u015eLAT")))
+							]
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+						[
+							SNew(SButton)
+							.ButtonStyle(&BrassOutlineButtonStyle)
+							.HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleReturnToMainMenuClicked))
+							[
+								SNew(STextBlock)
+								.Font(MakeATFont("Bold", 11.5f, 160))
+								.ColorAndOpacity(ATCinematicPalette::MutedSilver)
+								.Text(FText::FromString(TEXT("ANA MEN\u00dcYE D\u00d6N")))
+							]
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							SNew(SButton)
+							.ButtonStyle(&BrassOutlineButtonStyle)
+							.HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleQuitClicked))
+							[
+								SNew(STextBlock)
+								.Font(MakeATFont("Bold", 11.5f, 160))
+								.ColorAndOpacity(ATCinematicPalette::CoreAccent)
+								.Text(FText::FromString(TEXT("OYUNDAN \u00c7IK")))
+							]
+						]
+					]
+				]
+			]
+		]
+
+		// ============================================================
+		// 10. ATMOSPHERIC MAIN MENU OVERLAY
+		// ============================================================
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Fill)
+		.VAlign(VAlign_Fill)
+		[
+			SAssignNew(MainMenuOverlayRoot, SOverlay)
+			.Visibility(EVisibility::Collapsed)
+			.Clipping(EWidgetClipping::ClipToBounds)
+			// Animated Key-Art Backdrop
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Fill)
+			.VAlign(VAlign_Fill)
+			[
+				SAssignNew(MainMenuBackdropImage, SImage)
+				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+				.Image(&CineCh01Brush)
+			]
+			// Obsidian Vignette Scrim
+			+ SOverlay::Slot()
+			[
+				SNew(SBorder)
+				.BorderImage(&CurtainBrush)
+				.BorderBackgroundColor(FLinearColor(0.014f, 0.017f, 0.024f, 0.56f))
+			]
+			// Left-aligned Title & Menu Column
+			+ SOverlay::Slot()
+			.HAlign(HAlign_Left)
+			.VAlign(VAlign_Center)
+			.Padding(FMargin(88.0f, 0.0f, 0.0f, 0.0f))
+			[
+				SNew(SBox)
+				.WidthOverride(440.0f)
+				[
+					SNew(SBorder)
+					.BorderImage(&ObsidianCardBrush)
+					.Padding(FMargin(34.0f, 32.0f))
+					[
+						SNew(SVerticalBox)
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							SNew(STextBlock)
+							.Font(MakeATFont("Bold", 10.5f, 360))
+							.ColorAndOpacity(ATCinematicPalette::BrassGold)
+							.Text(FText::FromString(TEXT("\u0130K\u0130 D\u00dcNYA   \u00b7   TEK B\u0130R YANKI")))
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.Padding(FMargin(0.0f, 10.0f, 0.0f, 6.0f))
+						[
+							SNew(STextBlock)
+							.Font(MakeATFont("Light", 28.0f, 240))
+							.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+							.Text(FText::FromString(TEXT("APART TOGETHER")))
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.Padding(FMargin(0.0f, 0.0f, 0.0f, 22.0f))
+						[
+							SNew(SBox)
+							.WidthOverride(220.0f)
+							.HeightOverride(1.5f)
+							[
+								SNew(SImage)
+								.Image(&BrassHairlineBrush)
+							]
+						]
+						// Primary Nav Buttons
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							SAssignNew(MainMenuNavBox, SBox)
+							[
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleStartSoloClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 12.0f, 180))
+										.ColorAndOpacity(ATCinematicPalette::KaelAccent)
+										.Text(FText::FromString(TEXT("OYUNA BA\u015eLA")))
+									]
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleOpenCoopClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 11.5f, 160))
+										.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+										.Text(FText::FromString(TEXT("2 K\u0130\u015e\u0130L\u0130K CO-OP (ODA KUR / KATIL)")))
+									]
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleOpenChaptersClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 11.5f, 160))
+										.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+										.Text(FText::FromString(TEXT("B\u00d6L\u00dcMLER")))
+									]
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleOpenSettingsFromMainClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 11.5f, 160))
+										.ColorAndOpacity(ATCinematicPalette::WarmIvory)
+										.Text(FText::FromString(TEXT("AYARLAR")))
+									]
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleQuitClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 11.5f, 160))
+										.ColorAndOpacity(ATCinematicPalette::CoreAccent)
+										.Text(FText::FromString(TEXT("\u00c7IKI\u015e")))
+									]
+								]
+							]
+						]
+						// Co-op Sub-Panel
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							SAssignNew(MainMenuCoopBox, SBox)
+							.Visibility(EVisibility::Collapsed)
+							[
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.Padding(FMargin(0.0f, 0.0f, 0.0f, 12.0f))
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleHostCoopClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 11.5f, 160))
+										.ColorAndOpacity(ATCinematicPalette::KaelAccent)
+										.Text(FText::FromString(TEXT("ODA KUR (EIREN / HOST)")))
+									]
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.Padding(FMargin(0.0f, 4.0f, 0.0f, 6.0f))
+								[
+									SNew(STextBlock)
+									.Font(MakeATFont("Regular", 10.0f, 60))
+									.ColorAndOpacity(ATCinematicPalette::MutedSilver)
+									.Text(FText::FromString(TEXT("SUNUCU IP ADRES\u0130 (KATILMAK \u0130\u00c7\u0130N):")))
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+								[
+									SNew(SBorder)
+									.BorderImage(&KeycapBadgeBrush)
+									.Padding(FMargin(10.0f, 6.0f))
+									[
+										SAssignNew(CoopIPTextBox, SEditableTextBox)
+										.Text(FText::FromString(TEXT("127.0.0.1")))
+										.Font(MakeATFont("Regular", 12.0f, 40))
+									]
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								.Padding(FMargin(0.0f, 0.0f, 0.0f, 12.0f))
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleJoinCoopClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 11.5f, 160))
+										.ColorAndOpacity(ATCinematicPalette::EirenAccent)
+										.Text(FText::FromString(TEXT("ODAYA KATIL (KAEL / JOIN)")))
+									]
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
+								[
+									SNew(SButton)
+									.ButtonStyle(&BrassOutlineButtonStyle)
+									.HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleBackToMainNavClicked))
+									[
+										SNew(STextBlock)
+										.Font(MakeATFont("Bold", 10.5f, 140))
+										.ColorAndOpacity(ATCinematicPalette::MutedSilver)
+										.Text(FText::FromString(TEXT("\u2190   GER\u0130")))
+									]
+								]
+							]
+						]
+						// Chapters Sub-Panel
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						[
+							SAssignNew(MainMenuChaptersBox, SBox)
+							.Visibility(EVisibility::Collapsed)
+							[
+								SNew(SVerticalBox)
+								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+								[
+									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 1))
+									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("I  \u00b7  UYANI\u015e"))) ]
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+								[
+									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 2))
+									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("II  \u00b7  D\u0130\u015eL\u0130 SALONU"))) ]
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+								[
+									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 3))
+									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("III  \u00b7  SESLER LAB\u0130RENT\u0130"))) ]
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+								[
+									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 4))
+									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("IV  \u00b7  AYIRAN MAK\u0130NE"))) ]
+								]
+								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+								[
+									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 5))
+									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("V  \u00b7  SON AKTARIM"))) ]
+								]
+								+ SVerticalBox::Slot().AutoHeight()
+								[
+									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleBackToMainNavClicked))
+									[ SNew(STextBlock).Font(MakeATFont("Bold", 10.5f, 140)).ColorAndOpacity(ATCinematicPalette::MutedSilver).Text(FText::FromString(TEXT("\u2190   GER\u0130"))) ]
+								]
+							]
+						]
+					]
+				]
+			]
+		]
+
+		// ============================================================
+		// 11. SHARED LIVE SETTINGS PANEL (SENSITIVITY / VOLUME / RTX 3050)
+		// ============================================================
+		+ SOverlay::Slot()
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Center)
+		[
+			SAssignNew(SettingsOverlayRoot, SBorder)
+			.BorderImage(&ObsidianCardBrush)
+			.Padding(FMargin(36.0f, 30.0f))
+			.Visibility(EVisibility::Collapsed)
+			[
+				SNew(SBox)
+				.WidthOverride(480.0f)
+				[
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(STextBlock)
+						.Font(MakeATFont("Bold", 10.5f, 320))
+						.ColorAndOpacity(ATCinematicPalette::BrassGold)
+						.Text(FText::FromString(TEXT("S \u0130 S T E M   A Y A R L A R I")))
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 18.0f, 0.0f, 6.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Fare Hassasiyeti"))) ]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[ SAssignNew(SensValueText, STextBlock).Font(MakeATFont("Bold", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("1.00x"))) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 14.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustSensitivityClicked, -0.15f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("-"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+						[
+							SNew(SBox).HeightOverride(8.0f)
+							[
+								SNew(SBorder).BorderImage(&TensionTrackBrush).Padding(FMargin(0.0f)).HAlign(HAlign_Left)
+								[ SAssignNew(SensFillBox, SBox).WidthOverride(120.0f)[ SNew(SImage).Image(&BrassHairlineBrush) ] ]
+							]
+						]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustSensitivityClicked, 0.15f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f, 0.0f, 6.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Ses Seviyesi"))) ]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[ SAssignNew(VolValueText, STextBlock).Font(MakeATFont("Bold", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("%85"))) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 16.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustVolumeClicked, -0.10f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("-"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+						[
+							SNew(SBox).HeightOverride(8.0f)
+							[
+								SNew(SBorder).BorderImage(&TensionTrackBrush).Padding(FMargin(0.0f)).HAlign(HAlign_Left)
+								[ SAssignNew(VolFillBox, SBox).WidthOverride(240.0f)[ SNew(SImage).Image(&BrassHairlineBrush) ] ]
+							]
+						]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustVolumeClicked, 0.10f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f, 0.0f, 8.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Grafik Kalitesi"))) ]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[ SAssignNew(GfxPresetText, STextBlock).Font(MakeATFont("Bold", 11.0f, 60)).ColorAndOpacity(ATCinematicPalette::EirenAccent).Text(FText::FromString(TEXT("ORTA (RTX 3050)"))) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 20.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectGraphicsPresetClicked, 0))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 10.0f, 100)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("D\u00dc\u015e\u00dcK"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectGraphicsPresetClicked, 1))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 10.0f, 100)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("ORTA (3050)"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectGraphicsPresetClicked, 2))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 10.0f, 100)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Y\u00dcKSEK"))) ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
+					[
+						SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+						.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleCloseSettingsClicked))
+						[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 160)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("GER\u0130 D\u00d6N"))) ]
 					]
 				]
 			]
@@ -820,6 +1406,11 @@ void UATCinematicUIWidget::InitializeForController(AATPlayerController* InContro
 		HandleActiveRoleChanged(ATPlayer->GetPlayerRole());
 		HandleNotebookData(ATPlayer->GetNotebookComponent());
 	}
+
+	if (InController->ShouldShowMainMenuOnStart())
+	{
+		OpenMainMenu();
+	}
 }
 
 void UATCinematicUIWidget::NativeConstruct()
@@ -829,6 +1420,7 @@ void UATCinematicUIWidget::NativeConstruct()
 	DetectCurrentChapterIntro();
 	TryBindGameState();
 	RefreshRoleMedallion();
+	RefreshSettingsDisplay();
 }
 
 void UATCinematicUIWidget::NativeDestruct()
@@ -895,6 +1487,7 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	NotebookDetailBodyText.Reset();
 	NotebookShareButtonBox.Reset();
 	CinematicOverlayRoot.Reset();
+	CinematicArtworkImage.Reset();
 	CinematicCurtainBorder.Reset();
 	CinematicLetterboxTop.Reset();
 	CinematicLetterboxBottom.Reset();
@@ -904,8 +1497,22 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	EndEpigraphText.Reset();
 	EndProgressTrackBox.Reset();
 	EndProgressFillBox.Reset();
+	NextBeatButtonBox.Reset();
 	ContinueButtonBox.Reset();
 	RetryButtonBox.Reset();
+	MainMenuOverlayRoot.Reset();
+	MainMenuBackdropImage.Reset();
+	MainMenuNavBox.Reset();
+	MainMenuCoopBox.Reset();
+	MainMenuChaptersBox.Reset();
+	CoopIPTextBox.Reset();
+	PauseMenuOverlayRoot.Reset();
+	SettingsOverlayRoot.Reset();
+	SensValueText.Reset();
+	SensFillBox.Reset();
+	VolValueText.Reset();
+	VolFillBox.Reset();
+	GfxPresetText.Reset();
 
 	Super::ReleaseSlateResources(bReleaseChildren);
 }
@@ -1105,7 +1712,7 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		}
 	}
 
-	// 6. Chapter End Curtain Fade + Auto-Transition Progress Bar
+	// 6. Chapter End Animated Film Interlude, Ken Burns & Progress
 	if ((bChapterEndVisible || bBadEndingVisible || bCreditsVisible) && CinematicOverlayRoot.IsValid())
 	{
 		CinematicCurtainAlpha = FMath::Min(1.0f, CinematicCurtainAlpha + InDeltaTime * 1.4f);
@@ -1113,16 +1720,76 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 
 		if (CinematicCurtainBorder.IsValid())
 		{
-			const float CurtainBgAlpha = bCreditsVisible ? 0.96f : (bBadEndingVisible ? 0.90f : 0.86f);
-			CinematicCurtainBorder->SetBorderBackgroundColor(FLinearColor(0.014f, 0.016f, 0.022f, CurtainBgAlpha));
+			const float CurtainBgAlpha = bCreditsVisible ? 0.62f : (bBadEndingVisible ? 0.88f : 0.44f);
+			CinematicCurtainBorder->SetBorderBackgroundColor(FLinearColor(0.012f, 0.014f, 0.020f, CurtainBgAlpha));
 		}
 
-		if (bChapterEndVisible && EndProgressFillBox.IsValid())
+		if (bChapterEndVisible && ActiveInterludeBeats.IsValidIndex(CurrentInterludeBeatIndex))
 		{
+			CurrentBeatElapsed += InDeltaTime;
 			ChapterEndAutoElapsed = FMath::Min(ChapterEndAutoTotal, ChapterEndAutoElapsed + InDeltaTime);
-			const float RemainingFrac = FMath::Clamp(1.0f - (ChapterEndAutoElapsed / FMath::Max(0.1f, ChapterEndAutoTotal)), 0.0f, 1.0f);
-			EndProgressFillBox->SetWidthOverride(260.0f * RemainingFrac);
+
+			const FATCinematicBeat& Beat = ActiveInterludeBeats[CurrentInterludeBeatIndex];
+			const float BeatAlpha = FMath::Clamp(CurrentBeatElapsed / FMath::Max(0.1f, Beat.Duration), 0.0f, 1.0f);
+
+			if (CinematicArtworkImage.IsValid())
+			{
+				const float Zoom = FMath::Lerp(Beat.ZoomStart, Beat.ZoomEnd, BeatAlpha);
+				const FVector2D Pan = FMath::Lerp(Beat.PanStart, Beat.PanEnd, BeatAlpha);
+				CinematicArtworkImage->SetRenderTransform(FSlateRenderTransform(Zoom, Pan));
+
+				// Smooth cross-fade curve inside each beat
+				float ImgFade = 1.0f;
+				if (CurrentBeatElapsed < 0.45f)
+				{
+					ImgFade = FMath::Clamp(CurrentBeatElapsed / 0.45f, 0.0f, 1.0f);
+				}
+				else if (Beat.Duration - CurrentBeatElapsed < 0.35f)
+				{
+					ImgFade = FMath::Clamp((Beat.Duration - CurrentBeatElapsed) / 0.35f, 0.25f, 1.0f);
+				}
+				CinematicArtworkImage->SetRenderOpacity(ImgFade);
+			}
+
+			if (EndProgressFillBox.IsValid())
+			{
+				const float TotalFrac = FMath::Clamp(ChapterEndAutoElapsed / FMath::Max(0.1f, ChapterEndAutoTotal), 0.0f, 1.0f);
+				EndProgressFillBox->SetWidthOverride(360.0f * TotalFrac);
+			}
+
+			if (CurrentBeatElapsed >= Beat.Duration)
+			{
+				if (CurrentInterludeBeatIndex + 1 < ActiveInterludeBeats.Num())
+				{
+					AdvanceInterludeBeat();
+				}
+				else if (!bInterludeAutoTraveled)
+				{
+					bInterludeAutoTraveled = true;
+					if (AATPlayerController* PC = OwningATController.Get())
+					{
+						PC->RequestTravelToNextChapter();
+					}
+				}
+			}
 		}
+		else if (bCreditsVisible && CinematicArtworkImage.IsValid())
+		{
+			MainMenuKenBurnsTime += InDeltaTime;
+			const float Zoom = 1.05f + 0.05f * FMath::Sin(MainMenuKenBurnsTime * 0.22f);
+			const FVector2D Pan(FMath::Sin(MainMenuKenBurnsTime * 0.15f) * 20.0f, FMath::Cos(MainMenuKenBurnsTime * 0.12f) * 10.0f);
+			CinematicArtworkImage->SetRenderTransform(FSlateRenderTransform(Zoom, Pan));
+			CinematicArtworkImage->SetRenderOpacity(0.95f);
+		}
+	}
+
+	// 7. Main Menu Ambient Ken Burns Backdrop
+	if (bMainMenuVisible && MainMenuBackdropImage.IsValid())
+	{
+		MainMenuKenBurnsTime += InDeltaTime;
+		const float Zoom = 1.06f + 0.045f * FMath::Sin(MainMenuKenBurnsTime * 0.18f);
+		const FVector2D Pan(FMath::Sin(MainMenuKenBurnsTime * 0.13f) * 26.0f, FMath::Cos(MainMenuKenBurnsTime * 0.10f) * 14.0f);
+		MainMenuBackdropImage->SetRenderTransform(FSlateRenderTransform(Zoom, Pan));
 	}
 }
 
@@ -1248,7 +1915,7 @@ void UATCinematicUIWidget::HandleNotebookData(UATNotebookComponent* NotebookComp
 
 void UATCinematicUIWidget::ToggleNotebook()
 {
-	if (bChapterEndVisible || bCreditsVisible)
+	if (bChapterEndVisible || bCreditsVisible || bMainMenuVisible || bPauseMenuVisible)
 	{
 		return;
 	}
@@ -1257,6 +1924,11 @@ void UATCinematicUIWidget::ToggleNotebook()
 	if (NotebookOverlayRoot.IsValid())
 	{
 		NotebookOverlayRoot->SetVisibility(bNotebookOpen ? EVisibility::Visible : EVisibility::Collapsed);
+	}
+
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Book_Handle_1-5_Cue.Book_Handle_1-5_Cue"), 0.42f, bNotebookOpen ? 1.05f : 0.92f);
 	}
 
 	if (bNotebookOpen)
@@ -1278,6 +1950,11 @@ void UATCinematicUIWidget::CloseNotebook()
 	if (NotebookOverlayRoot.IsValid())
 	{
 		NotebookOverlayRoot->SetVisibility(EVisibility::Collapsed);
+	}
+
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Book_Handle_1-5_Cue.Book_Handle_1-5_Cue"), 0.36f, 0.90f);
 	}
 
 	UpdateInputModeForOverlays();
@@ -1368,6 +2045,13 @@ void UATCinematicUIWidget::SelectNotebookEntry(int32 Index)
 
 	const bool bSelectionChanged = (SelectedNotebookIndex != Index);
 	SelectedNotebookIndex = Index;
+	if (bSelectionChanged && bNotebookOpen)
+	{
+		if (AATPlayerController* PC = OwningATController.Get())
+		{
+			PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Book_Page_1-2_Cue.Book_Page_1-2_Cue"), 0.40f, FMath::FRandRange(0.95f, 1.06f));
+		}
+	}
 	const FATNotebookEntry& Entry = CachedEntries[Index];
 
 	if (NotebookDetailTitleText.IsValid())
@@ -1526,49 +2210,127 @@ void UATCinematicUIWidget::HandleCh05FinaleCreditsReady()
 void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 {
 	CloseNotebook();
+	ClosePauseMenu();
+	DismissMainMenu();
 
 	bChapterEndVisible = true;
 	bBadEndingVisible = false;
 	bCreditsVisible = false;
 	CinematicCurtainAlpha = 0.0f;
 	ChapterEndAutoElapsed = 0.0f;
-
-	FString Heading;
-	FString Subtitle;
-	FString Epigraph;
+	CurrentInterludeBeatIndex = 0;
+	CurrentBeatElapsed = 0.0f;
+	bInterludeAutoTraveled = false;
+	ActiveInterludeBeats.Reset();
 
 	switch (CompletedChapterIndex)
 	{
 	case 1:
-		Heading = TEXT("B \u00d6 L \u00dc M   I   T A M A M L A N D I");
-		Subtitle = TEXT("U Y A N I \u015e");
-		Epigraph = TEXT("\u201cAyr\u0131 katlara \u00e7ekildiniz. Art\u0131k aran\u0131zdaki tek ba\u011f telsizdeki ses.\u201d");
+		ActiveCineBrush = CineCh01Brush;
+		ActiveInterludeBeats.Add({
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM I  /  SAHNE 1 OF 3"),
+			TEXT("Y \u00dc K S E L \u0130 \u015e"),
+			TEXT("\u201cKald\u0131ra\u00e7lar serbest kald\u0131; iki cam kabin karanl\u0131k \u015faftta ayr\u0131 raylara s\u00fcr\u00fcklendi.\u201d"),
+			FVector2D(-26.0f, 18.0f), FVector2D(18.0f, -12.0f), 1.03f, 1.12f, 4.2f
+		});
+		ActiveInterludeBeats.Add({
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM I  /  SAHNE 2 OF 3"),
+			TEXT("K A R \u015e I   C A M"),
+			TEXT("\u201cEiren feneriyle \u00fcst kat \u0131zgaras\u0131na y\u00fckselirken, Kael telsizdeki c\u0131z\u0131rt\u0131y\u0131 dinledi.\u201d"),
+			FVector2D(28.0f, 8.0f), FVector2D(-16.0f, -16.0f), 1.10f, 1.18f, 4.2f
+		});
+		ActiveInterludeBeats.Add({
+			TEXT("B \u00d6 L \u00dc M   I   T A M A M L A N D I"),
+			TEXT("D \u0130 \u015e L \u0130   S A L O N U ' N A   D O \u011e R U"),
+			TEXT("\u201cYukar\u0131da devasa saat \u00e7arklar\u0131 u\u011fulduyor. Art\u0131k g\u00f6zler de\u011fil, sesler yol g\u00f6sterecek.\u201d"),
+			FVector2D(-10.0f, -24.0f), FVector2D(0.0f, 0.0f), 1.05f, 1.15f, 4.2f
+		});
 		break;
+
 	case 2:
-		Heading = TEXT("B \u00d6 L \u00dc M   II   T A M A M L A N D I");
-		Subtitle = TEXT("D \u0130 \u015e L \u0130   S A L O N U");
-		Epigraph = TEXT("\u201cU\u00e7urumun k\u0131y\u0131s\u0131nda g\u00fcven, demir raylardan daha sa\u011flamd\u0131.\u201d");
+		ActiveCineBrush = CineCh02Brush;
+		ActiveInterludeBeats.Add({
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM II  /  SAHNE 1 OF 3"),
+			TEXT("U \u00c7 U R U M U N   K I Y I S I"),
+			TEXT("\u201c\u00c7\u00f6ken demir k\u00f6pr\u00fcn\u00fcn ard\u0131nda y\u0131llar\u0131n pas\u0131n\u0131 ta\u015f\u0131yan devasa di\u015fliler duruyordu.\u201d"),
+			FVector2D(-30.0f, -10.0f), FVector2D(16.0f, 14.0f), 1.04f, 1.13f, 4.2f
+		});
+		ActiveInterludeBeats.Add({
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM II  /  SAHNE 2 OF 3"),
+			TEXT("K A R A N L I \u011e A   \u0130 N \u0130 \u015e"),
+			TEXT("\u201cKurtarma platformundan ge\u00e7erken her saniye a\u015fa\u011f\u0131daki vanalar\u0131n ritmine ba\u011fl\u0131yd\u0131.\u201d"),
+			FVector2D(24.0f, -18.0f), FVector2D(-20.0f, 20.0f), 1.08f, 1.17f, 4.2f
+		});
+		ActiveInterludeBeats.Add({
+			TEXT("B \u00d6 L \u00dc M   II   T A M A M L A N D I"),
+			TEXT("S E S L E R   L A B \u0130 R E N T \u0130"),
+			TEXT("\u201cDerin taş merdivenler \u0131\u015f\u0131\u011f\u0131 yutan bir labirente a\u00e7\u0131l\u0131yor.\u201d"),
+			FVector2D(0.0f, 18.0f), FVector2D(0.0f, -8.0f), 1.04f, 1.14f, 4.2f
+		});
 		break;
+
 	case 3:
-		Heading = TEXT("B \u00d6 L \u00dc M   III   T A M A M L A N D I");
-		Subtitle = TEXT("S E S L E R   L A B \u0130 R E N T \u0130");
-		Epigraph = TEXT("\u201cHarita yalan s\u00f6yledi\u011finde, ger\u00e7e\u011fi yaln\u0131zca dinleyenler duydu.\u201d");
+		ActiveCineBrush = CineCh03Brush;
+		ActiveInterludeBeats.Add({
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM III  /  SAHNE 1 OF 3"),
+			TEXT("K I R I K   H A R \u0130 T A"),
+			TEXT("\u201cDuvarlara kaz\u0131nm\u0131\u015f \u015femalar bizi yan\u0131ltmak i\u00e7in de\u011fi\u015ftirilmi\u015fti; kaleyi kurtaran ise dinlemek oldu.\u201d"),
+			FVector2D(-22.0f, 14.0f), FVector2D(22.0f, -10.0f), 1.03f, 1.13f, 4.2f
+		});
+		ActiveInterludeBeats.Add({
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM III  /  SAHNE 2 OF 3"),
+			TEXT("C A M   T A V A N"),
+			TEXT("\u201cTavan\u0131n arkas\u0131ndan ilk kez birbirinize bakt\u0131\u011f\u0131n\u0131zda, ger\u00e7ek \u015feritlerde sakl\u0131yd\u0131.\u201d"),
+			FVector2D(18.0f, -12.0f), FVector2D(-18.0f, 12.0f), 1.10f, 1.19f, 4.2f
+		});
+		ActiveInterludeBeats.Add({
+			TEXT("B \u00d6 L \u00dc M   III   T A M A M L A N D I"),
+			TEXT("A Y I R A N   M A K \u0130 N E"),
+			TEXT("\u201cArt\u0131k sadece tek bir engel kald\u0131: kurucular\u0131n ikiye b\u00f6ld\u00fc\u011f\u00fc merkez makine.\u201d"),
+			FVector2D(-8.0f, -16.0f), FVector2D(8.0f, 0.0f), 1.05f, 1.15f, 4.2f
+		});
 		break;
+
 	default:
-		Heading = TEXT("B \u00d6 L \u00dc M   IV   T A M A M L A N D I");
-		Subtitle = TEXT("A Y I R A N   M A K \u0130 N E");
-		Epigraph = TEXT("\u201c\u00dc\u00e7 y\u0131l sonra ilk kez, ikisi de ayn\u0131 kap\u0131dan \u00e7\u0131kmak i\u00e7in yola koyuldu.\u201d");
+		ActiveCineBrush = CineCh04Brush;
+		ActiveInterludeBeats.Add({
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM IV  /  SAHNE 1 OF 3"),
+			TEXT("\u0130 K \u0130   K U T U P"),
+			TEXT("\u201cS\u0131cak pirin\u00e7 borularla so\u011fuk ta\u015f surlar aras\u0131nda g\u00fc\u00e7 hatlar\u0131 s\u0131rayla uyand\u0131.\u201d"),
+			FVector2D(-26.0f, 0.0f), FVector2D(22.0f, 0.0f), 1.04f, 1.13f, 4.2f
+		});
+		ActiveInterludeBeats.Add({
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM IV  /  SAHNE 2 OF 3"),
+			TEXT("B A N T   K A Y D I"),
+			TEXT("\u201cMaren ve Ilya'n\u0131n kesilmi\u015f sesleri, bu deneyin iki ki\u015fi aras\u0131ndaki g\u00fcveni \u00f6l\u00e7t\u00fc\u011f\u00fcn\u00fc kan\u0131tlad\u0131.\u201d"),
+			FVector2D(16.0f, 14.0f), FVector2D(-16.0f, -14.0f), 1.08f, 1.18f, 4.2f
+		});
+		ActiveInterludeBeats.Add({
+			TEXT("B \u00d6 L \u00dc M   IV   T A M A M L A N D I"),
+			TEXT("S O N   A K T A R I M"),
+			TEXT("\u201c\u00c7ekirdek odas\u0131n\u0131n a\u011f\u0131r kap\u0131lar\u0131 aralan\u0131yor. Son karar ikinizin ellerinde.\u201d"),
+			FVector2D(0.0f, -12.0f), FVector2D(0.0f, 0.0f), 1.04f, 1.14f, 4.2f
+		});
 		break;
 	}
 
-	if (EndEyebrowText.IsValid())  { EndEyebrowText->SetText(FText::FromString(TEXT("A P A R T   T O G E T H E R"))); }
-	if (EndHeadingText.IsValid())  { EndHeadingText->SetText(FText::FromString(Heading)); }
-	if (EndSubtitleText.IsValid()) { EndSubtitleText->SetText(FText::FromString(Subtitle)); }
-	if (EndEpigraphText.IsValid()) { EndEpigraphText->SetText(FText::FromString(Epigraph)); }
+	ChapterEndAutoTotal = 0.0f;
+	for (const FATCinematicBeat& Beat : ActiveInterludeBeats)
+	{
+		ChapterEndAutoTotal += Beat.Duration;
+	}
+
+	ApplyCurrentBeatVisuals();
 
 	if (EndProgressTrackBox.IsValid()) { EndProgressTrackBox->SetVisibility(EVisibility::HitTestInvisible); }
+	if (NextBeatButtonBox.IsValid())   { NextBeatButtonBox->SetVisibility(EVisibility::Visible); }
 	if (ContinueButtonBox.IsValid())   { ContinueButtonBox->SetVisibility(EVisibility::Visible); }
 	if (RetryButtonBox.IsValid())      { RetryButtonBox->SetVisibility(EVisibility::Collapsed); }
+
+	if (CinematicArtworkImage.IsValid())
+	{
+		CinematicArtworkImage->SetVisibility(EVisibility::HitTestInvisible);
+	}
 
 	if (CinematicOverlayRoot.IsValid())
 	{
@@ -1576,17 +2338,72 @@ void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 		CinematicOverlayRoot->SetVisibility(EVisibility::Visible);
 	}
 
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Magical_Interface_5-1_Cue.Magical_Interface_5-1_Cue"), 0.48f, 0.92f);
+	}
+
 	UpdateInputModeForOverlays();
+}
+
+void UATCinematicUIWidget::ApplyCurrentBeatVisuals()
+{
+	if (!ActiveInterludeBeats.IsValidIndex(CurrentInterludeBeatIndex))
+	{
+		return;
+	}
+
+	const FATCinematicBeat& Beat = ActiveInterludeBeats[CurrentInterludeBeatIndex];
+	if (EndEyebrowText.IsValid())  { EndEyebrowText->SetText(FText::FromString(Beat.SceneTag)); }
+	if (EndHeadingText.IsValid())  { EndHeadingText->SetText(FText::FromString(Beat.Heading)); }
+	if (EndSubtitleText.IsValid()) { EndSubtitleText->SetText(FText::FromString(TEXT("A P A R T   T O G E T H E R"))); }
+	if (EndEpigraphText.IsValid()) { EndEpigraphText->SetText(FText::FromString(Beat.Narration)); }
+}
+
+void UATCinematicUIWidget::AdvanceInterludeBeat()
+{
+	if (!bChapterEndVisible)
+	{
+		return;
+	}
+
+	if (CurrentInterludeBeatIndex + 1 < ActiveInterludeBeats.Num())
+	{
+		// Skip remainder of current beat in total elapsed timer
+		if (ActiveInterludeBeats.IsValidIndex(CurrentInterludeBeatIndex))
+		{
+			const float Remaining = FMath::Max(0.0f, ActiveInterludeBeats[CurrentInterludeBeatIndex].Duration - CurrentBeatElapsed);
+			ChapterEndAutoElapsed = FMath::Min(ChapterEndAutoTotal, ChapterEndAutoElapsed + Remaining);
+		}
+		++CurrentInterludeBeatIndex;
+		CurrentBeatElapsed = 0.0f;
+		ApplyCurrentBeatVisuals();
+
+		if (AATPlayerController* PC = OwningATController.Get())
+		{
+			PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Whoosh_4-1_Cue.Whoosh_4-1_Cue"), 0.36f, 0.96f);
+		}
+	}
+	else if (!bInterludeAutoTraveled)
+	{
+		bInterludeAutoTraveled = true;
+		if (AATPlayerController* PC = OwningATController.Get())
+		{
+			PC->RequestTravelToNextChapter();
+		}
+	}
 }
 
 void UATCinematicUIWidget::ShowBadEndingScreen(EATCh05EndingType EndingType)
 {
 	CloseNotebook();
+	ClosePauseMenu();
 
 	bChapterEndVisible = false;
 	bBadEndingVisible = true;
 	bCreditsVisible = false;
 	CinematicCurtainAlpha = 0.0f;
+	ActiveCineBrush = CineCh04Brush;
 
 	FString Epigraph;
 	switch (EndingType)
@@ -1611,8 +2428,16 @@ void UATCinematicUIWidget::ShowBadEndingScreen(EATCh05EndingType EndingType)
 	if (EndEpigraphText.IsValid()) { EndEpigraphText->SetText(FText::FromString(Epigraph)); }
 
 	if (EndProgressTrackBox.IsValid()) { EndProgressTrackBox->SetVisibility(EVisibility::Collapsed); }
+	if (NextBeatButtonBox.IsValid())   { NextBeatButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (ContinueButtonBox.IsValid())   { ContinueButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (RetryButtonBox.IsValid())      { RetryButtonBox->SetVisibility(EVisibility::Visible); }
+
+	if (CinematicArtworkImage.IsValid())
+	{
+		CinematicArtworkImage->SetRenderTransform(FSlateRenderTransform(1.04f, FVector2D::ZeroVector));
+		CinematicArtworkImage->SetRenderOpacity(0.35f);
+		CinematicArtworkImage->SetVisibility(EVisibility::HitTestInvisible);
+	}
 
 	if (CinematicOverlayRoot.IsValid())
 	{
@@ -1626,11 +2451,14 @@ void UATCinematicUIWidget::ShowBadEndingScreen(EATCh05EndingType EndingType)
 void UATCinematicUIWidget::ShowFinaleCreditsScreen()
 {
 	CloseNotebook();
+	ClosePauseMenu();
 
 	bChapterEndVisible = false;
 	bBadEndingVisible = false;
 	bCreditsVisible = true;
 	CinematicCurtainAlpha = 0.0f;
+	MainMenuKenBurnsTime = 0.0f;
+	ActiveCineBrush = CineCh05Brush;
 
 	if (EndEyebrowText.IsValid())  { EndEyebrowText->SetText(FText::FromString(TEXT("G E R \u00c7 E K   S O N   \u00b7   D E N G E"))); }
 	if (EndHeadingText.IsValid())  { EndHeadingText->SetText(FText::FromString(TEXT("A P A R T   T O G E T H E R"))); }
@@ -1638,8 +2466,15 @@ void UATCinematicUIWidget::ShowFinaleCreditsScreen()
 	if (EndEpigraphText.IsValid()) { EndEpigraphText->SetText(FText::FromString(TEXT("Oynad\u0131\u011f\u0131n\u0131z i\u00e7in te\u015fekk\u00fcrler."))); }
 
 	if (EndProgressTrackBox.IsValid()) { EndProgressTrackBox->SetVisibility(EVisibility::Collapsed); }
+	if (NextBeatButtonBox.IsValid())   { NextBeatButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (ContinueButtonBox.IsValid())   { ContinueButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (RetryButtonBox.IsValid())      { RetryButtonBox->SetVisibility(EVisibility::Collapsed); }
+
+	if (CinematicArtworkImage.IsValid())
+	{
+		CinematicArtworkImage->SetRenderOpacity(0.95f);
+		CinematicArtworkImage->SetVisibility(EVisibility::HitTestInvisible);
+	}
 
 	if (CinematicOverlayRoot.IsValid())
 	{
@@ -1647,7 +2482,179 @@ void UATCinematicUIWidget::ShowFinaleCreditsScreen()
 		CinematicOverlayRoot->SetVisibility(EVisibility::Visible);
 	}
 
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Magical_Interface_5-1_Cue.Magical_Interface_5-1_Cue"), 0.52f, 1.0f);
+	}
+
 	UpdateInputModeForOverlays();
+}
+
+void UATCinematicUIWidget::OpenMainMenu()
+{
+	CloseNotebook();
+	ClosePauseMenu();
+	bSettingsPanelVisible = false;
+	bMainMenuVisible = true;
+	MainMenuKenBurnsTime = 0.0f;
+
+	if (MainMenuNavBox.IsValid())      { MainMenuNavBox->SetVisibility(EVisibility::Visible); }
+	if (MainMenuCoopBox.IsValid())     { MainMenuCoopBox->SetVisibility(EVisibility::Collapsed); }
+	if (MainMenuChaptersBox.IsValid()) { MainMenuChaptersBox->SetVisibility(EVisibility::Collapsed); }
+	if (SettingsOverlayRoot.IsValid()) { SettingsOverlayRoot->SetVisibility(EVisibility::Collapsed); }
+
+	if (MainMenuOverlayRoot.IsValid())
+	{
+		MainMenuOverlayRoot->SetVisibility(EVisibility::Visible);
+	}
+	if (IntroBannerContainer.IsValid())
+	{
+		IntroBannerContainer->SetVisibility(EVisibility::Collapsed);
+		IntroTimer = -1.0f;
+	}
+
+	UpdateInputModeForOverlays();
+}
+
+void UATCinematicUIWidget::DismissMainMenu()
+{
+	if (!bMainMenuVisible)
+	{
+		return;
+	}
+
+	bMainMenuVisible = false;
+	bSettingsPanelVisible = false;
+	AATPlayerController::MarkMainMenuDismissed();
+
+	if (MainMenuOverlayRoot.IsValid())
+	{
+		MainMenuOverlayRoot->SetVisibility(EVisibility::Collapsed);
+	}
+	if (SettingsOverlayRoot.IsValid())
+	{
+		SettingsOverlayRoot->SetVisibility(EVisibility::Collapsed);
+	}
+
+	UpdateInputModeForOverlays();
+}
+
+void UATCinematicUIWidget::TogglePauseMenu()
+{
+	if (bMainMenuVisible || bChapterEndVisible || bBadEndingVisible || bCreditsVisible)
+	{
+		return;
+	}
+
+	if (bPauseMenuVisible)
+	{
+		ClosePauseMenu();
+	}
+	else
+	{
+		CloseNotebook();
+		bPauseMenuVisible = true;
+		if (PauseMenuOverlayRoot.IsValid())
+		{
+			PauseMenuOverlayRoot->SetVisibility(EVisibility::Visible);
+		}
+		if (AATPlayerController* PC = OwningATController.Get())
+		{
+			PC->SetGameplayPaused(true);
+			PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.38f, 0.94f);
+		}
+		UpdateInputModeForOverlays();
+	}
+}
+
+void UATCinematicUIWidget::ClosePauseMenu()
+{
+	if (!bPauseMenuVisible && !bSettingsPanelVisible)
+	{
+		return;
+	}
+
+	bPauseMenuVisible = false;
+	bSettingsPanelVisible = false;
+	if (PauseMenuOverlayRoot.IsValid())
+	{
+		PauseMenuOverlayRoot->SetVisibility(EVisibility::Collapsed);
+	}
+	if (SettingsOverlayRoot.IsValid())
+	{
+		SettingsOverlayRoot->SetVisibility(EVisibility::Collapsed);
+	}
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->SetGameplayPaused(false);
+	}
+	UpdateInputModeForOverlays();
+}
+
+void UATCinematicUIWidget::OpenSettingsPanel(bool bFromMainMenu)
+{
+	bSettingsPanelVisible = true;
+	bSettingsOpenedFromMainMenu = bFromMainMenu;
+	RefreshSettingsDisplay();
+
+	if (!bFromMainMenu && PauseMenuOverlayRoot.IsValid())
+	{
+		PauseMenuOverlayRoot->SetVisibility(EVisibility::Collapsed);
+	}
+	if (SettingsOverlayRoot.IsValid())
+	{
+		SettingsOverlayRoot->SetVisibility(EVisibility::Visible);
+	}
+	UpdateInputModeForOverlays();
+}
+
+void UATCinematicUIWidget::CloseSettingsPanel()
+{
+	if (!bSettingsPanelVisible)
+	{
+		return;
+	}
+
+	bSettingsPanelVisible = false;
+	if (SettingsOverlayRoot.IsValid())
+	{
+		SettingsOverlayRoot->SetVisibility(EVisibility::Collapsed);
+	}
+	if (!bSettingsOpenedFromMainMenu && bPauseMenuVisible && PauseMenuOverlayRoot.IsValid())
+	{
+		PauseMenuOverlayRoot->SetVisibility(EVisibility::Visible);
+	}
+	UpdateInputModeForOverlays();
+}
+
+void UATCinematicUIWidget::RefreshSettingsDisplay()
+{
+	const float Sens = AATPlayerController::GetGlobalMouseSensitivity();
+	const float Vol = AATPlayerController::GetGlobalMasterVolume();
+	const int32 Preset = AATPlayerController::GetGlobalGraphicsPreset();
+
+	if (SensValueText.IsValid())
+	{
+		SensValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2fx"), Sens)));
+	}
+	if (SensFillBox.IsValid())
+	{
+		const float Frac = FMath::Clamp((Sens - 0.3f) / 2.2f, 0.0f, 1.0f);
+		SensFillBox->SetWidthOverride(330.0f * Frac);
+	}
+	if (VolValueText.IsValid())
+	{
+		VolValueText->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(Vol * 100.0f))));
+	}
+	if (VolFillBox.IsValid())
+	{
+		VolFillBox->SetWidthOverride(330.0f * FMath::Clamp(Vol, 0.0f, 1.0f));
+	}
+	if (GfxPresetText.IsValid())
+	{
+		const TCHAR* PresetLabel = (Preset == 0) ? TEXT("D\u00dc\u015e\u00dcK (Y\u00dcKSEK FPS)") : (Preset == 1 ? TEXT("ORTA (RTX 3050)") : TEXT("Y\u00dcKSEK"));
+		GfxPresetText->SetText(FText::FromString(PresetLabel));
+	}
 }
 
 void UATCinematicUIWidget::UpdateInputModeForOverlays()
@@ -1658,7 +2665,15 @@ void UATCinematicUIWidget::UpdateInputModeForOverlays()
 		return;
 	}
 
-	const bool bNeedCursor = bNotebookOpen || bChapterEndVisible || bBadEndingVisible;
+	const bool bNeedCursor =
+		bMainMenuVisible ||
+		bPauseMenuVisible ||
+		bSettingsPanelVisible ||
+		bNotebookOpen ||
+		bChapterEndVisible ||
+		bBadEndingVisible ||
+		bCreditsVisible;
+
 	if (bNeedCursor)
 	{
 		FInputModeGameAndUI Mode;
@@ -1677,8 +2692,15 @@ FReply UATCinematicUIWidget::HandleContinueChapterClicked()
 {
 	if (AATPlayerController* PC = OwningATController.Get())
 	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.42f, 1.05f);
 		PC->RequestTravelToNextChapter();
 	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleNextBeatClicked()
+{
+	AdvanceInterludeBeat();
 	return FReply::Handled();
 }
 
@@ -1686,6 +2708,7 @@ FReply UATCinematicUIWidget::HandleRetryDecisionClicked()
 {
 	if (AATPlayerController* PC = OwningATController.Get())
 	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.42f, 1.0f);
 		PC->RequestRetryCh05Decision();
 	}
 	return FReply::Handled();
@@ -1706,5 +2729,197 @@ FReply UATCinematicUIWidget::HandleShareEntryClicked()
 			Notebook->ShareEntryOverRadio(CachedEntries[SelectedNotebookIndex].EntryId);
 		}
 	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleStartSoloClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.48f, 1.05f);
+	}
+	DismissMainMenu();
+	DetectCurrentChapterIntro();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleOpenCoopClicked()
+{
+	if (MainMenuNavBox.IsValid())      { MainMenuNavBox->SetVisibility(EVisibility::Collapsed); }
+	if (MainMenuCoopBox.IsValid())     { MainMenuCoopBox->SetVisibility(EVisibility::Visible); }
+	if (MainMenuChaptersBox.IsValid()) { MainMenuChaptersBox->SetVisibility(EVisibility::Collapsed); }
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.40f, 1.02f);
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleOpenChaptersClicked()
+{
+	if (MainMenuNavBox.IsValid())      { MainMenuNavBox->SetVisibility(EVisibility::Collapsed); }
+	if (MainMenuCoopBox.IsValid())     { MainMenuCoopBox->SetVisibility(EVisibility::Collapsed); }
+	if (MainMenuChaptersBox.IsValid()) { MainMenuChaptersBox->SetVisibility(EVisibility::Visible); }
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.40f, 1.02f);
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleBackToMainNavClicked()
+{
+	if (MainMenuNavBox.IsValid())      { MainMenuNavBox->SetVisibility(EVisibility::Visible); }
+	if (MainMenuCoopBox.IsValid())     { MainMenuCoopBox->SetVisibility(EVisibility::Collapsed); }
+	if (MainMenuChaptersBox.IsValid()) { MainMenuChaptersBox->SetVisibility(EVisibility::Collapsed); }
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.36f, 0.94f);
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleHostCoopClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.48f, 1.05f);
+		DismissMainMenu();
+		PC->HostCoopSession();
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleJoinCoopClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.48f, 1.05f);
+		const FString IP = CoopIPTextBox.IsValid() ? CoopIPTextBox->GetText().ToString() : TEXT("127.0.0.1");
+		DismissMainMenu();
+		PC->JoinCoopSession(IP);
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleChapterSelectClicked(int32 ChapterIndex)
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.48f, 1.05f);
+		DismissMainMenu();
+		if (ChapterIndex == 1)
+		{
+			DetectCurrentChapterIntro();
+		}
+		else
+		{
+			PC->TravelToChapterByIndex(ChapterIndex);
+		}
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleOpenSettingsFromMainClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.40f, 1.0f);
+	}
+	OpenSettingsPanel(true);
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleOpenSettingsFromPauseClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.40f, 1.0f);
+	}
+	OpenSettingsPanel(false);
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleCloseSettingsClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.36f, 0.94f);
+	}
+	CloseSettingsPanel();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleResumeClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.40f, 1.05f);
+	}
+	ClosePauseMenu();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleRestartChapterClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.45f, 0.95f);
+		ClosePauseMenu();
+		PC->RestartCurrentChapter();
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleReturnToMainMenuClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.42f, 0.92f);
+		ClosePauseMenu();
+		PC->ReturnToMainMenu();
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleQuitClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->QuitGameRequested();
+	}
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleAdjustSensitivityClicked(float Delta)
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyMouseSensitivity(AATPlayerController::GetGlobalMouseSensitivity() + Delta);
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.34f, 1.05f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleAdjustVolumeClicked(float Delta)
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyMasterVolume(AATPlayerController::GetGlobalMasterVolume() + Delta);
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.42f, 1.0f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleSelectGraphicsPresetClicked(int32 PresetIndex)
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyGraphicsPreset(PresetIndex);
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.42f, 1.02f);
+	}
+	RefreshSettingsDisplay();
 	return FReply::Handled();
 }

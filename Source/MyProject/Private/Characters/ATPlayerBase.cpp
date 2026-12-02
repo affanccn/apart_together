@@ -7,6 +7,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Core/ATGameState.h"
+#include "Core/ATPlayerController.h"
 #include "Core/ATPlayerState.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -148,6 +149,8 @@ void AATPlayerBase::BeginPlay() {
   }
 
   OnRep_LanternEnabled();
+  bLanternAudioInitialized = true;
+  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
 }
 
 void AATPlayerBase::EndPlay(const EEndPlayReason::Type EndPlayReason) {
@@ -177,6 +180,7 @@ void AATPlayerBase::PossessedBy(AController *NewController) {
   if (NotebookComponent) {
     NotebookComponent->SyncFromPlayerStateAuthority();
   }
+  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
 }
 
 void AATPlayerBase::Jump() {
@@ -282,7 +286,7 @@ void AATPlayerBase::Server_ReleaseLedge_Implementation() {
 }
 
 void AATPlayerBase::OnRep_IsHangingOnLedge() {
-  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap);
+  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
   if (!bIsHangingOnLedge && !bInSteamTrap && FirstPersonCamera) {
     FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
     FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
@@ -296,6 +300,8 @@ void AATPlayerBase::SetLanternEnabledAuthority(bool bEnable) {
 
   bLanternEnabled = bEnable;
   OnRep_LanternEnabled();
+  bLanternAudioInitialized = true;
+  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
 }
 
 void AATPlayerBase::ToggleLantern() {
@@ -313,6 +319,15 @@ void AATPlayerBase::Server_ToggleLantern_Implementation() {
 void AATPlayerBase::OnRep_LanternEnabled() {
   if (LanternLight) {
     LanternLight->SetVisibility(bLanternEnabled);
+  }
+
+  if (bLanternAudioInitialized && IsLocallyControlled()) {
+    if (USoundBase *ClickSfx = LoadObject<USoundBase>(
+            nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Interface_1-1_Cue.Interface_1-1_Cue"))) {
+      UGameplayStatics::PlaySound2D(this, ClickSfx,
+                                    0.34f * AATPlayerController::GetGlobalMasterVolume(),
+                                    bLanternEnabled ? 1.12f : 0.88f);
+    }
   }
 }
 
@@ -340,7 +355,7 @@ void AATPlayerBase::SetSteamTrapTensionAuthority(bool bActive,
 }
 
 void AATPlayerBase::OnRep_InSteamTrap() {
-  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap);
+  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
   if (!bInSteamTrap && !bIsHangingOnLedge && FirstPersonCamera) {
     FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
     FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
@@ -404,6 +419,48 @@ void AATPlayerBase::Tick(float DeltaTime) {
       UGameplayStatics::PlaySound2D(this, SteamTrapPulseSound,
                                     FMath::Lerp(0.40f, 1.0f, Fatigue));
     }
+  } else if (IsLocallyControlled() && FirstPersonCamera) {
+    const UCharacterMovementComponent *CMC = GetCharacterMovement();
+    const FVector Vel = GetVelocity();
+    const float HorizSpeed = FVector(Vel.X, Vel.Y, 0.0f).Size();
+    const bool bWalkingOnGround = CMC && !CMC->IsFalling() && HorizSpeed > 65.0f;
+
+    if (bWalkingOnGround) {
+      const float MaxSpd = FMath::Max(1.0f, CMC->MaxWalkSpeed);
+      const float SpeedRatio = FMath::Clamp(HorizSpeed / MaxSpd, 0.25f, 1.0f);
+      HeadBobPhase += DeltaTime * FMath::Lerp(6.4f, 9.6f, SpeedRatio);
+      HeadBobPhase = FMath::Fmod(HeadBobPhase, UE_TWO_PI);
+
+      const float BobZ = FMath::Abs(FMath::Sin(HeadBobPhase)) * 2.0f * SpeedRatio;
+      const float BobY = FMath::Cos(HeadBobPhase * 0.5f) * 1.0f * SpeedRatio;
+      const float BobRoll = FMath::Sin(HeadBobPhase * 0.5f) * 0.30f * SpeedRatio;
+
+      FirstPersonCamera->SetRelativeLocation(FVector(0.0f, BobY, 64.0f + BobZ));
+      FirstPersonCamera->SetRelativeRotation(FRotator(0.0f, 0.0f, BobRoll));
+
+      FootstepTimer -= DeltaTime;
+      if (FootstepTimer <= 0.0f) {
+        FootstepTimer = FMath::Lerp(0.56f, 0.38f, SpeedRatio);
+        if (USoundBase *StepSfx = LoadObject<USoundBase>(
+                nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Rock_Impact_11_Cue.Rock_Impact_11_Cue"))) {
+          UGameplayStatics::PlaySound2D(
+              this, StepSfx,
+              0.14f * AATPlayerController::GetGlobalMasterVolume(),
+              FMath::FRandRange(0.88f, 1.14f));
+        }
+      }
+    } else {
+      FootstepTimer = 0.08f;
+      const FVector CurLoc = FirstPersonCamera->GetRelativeLocation();
+      const FVector TargetLoc(0.0f, 0.0f, 64.0f);
+      if (!CurLoc.Equals(TargetLoc, 0.05f)) {
+        FirstPersonCamera->SetRelativeLocation(
+            FMath::VInterpTo(CurLoc, TargetLoc, DeltaTime, 10.0f));
+        FirstPersonCamera->SetRelativeRotation(
+            FMath::RInterpTo(FirstPersonCamera->GetRelativeRotation(),
+                             FRotator::ZeroRotator, DeltaTime, 10.0f));
+      }
+    }
   }
 }
 
@@ -420,7 +477,8 @@ void AATPlayerBase::DoMove(float Right, float Forward) {
 
 void AATPlayerBase::DoAim(float Yaw, float Pitch) {
   if (GetController()) {
-    AddControllerYawInput(Yaw);
-    AddControllerPitchInput(Pitch);
+    const float Sens = AATPlayerController::GetGlobalMouseSensitivity();
+    AddControllerYawInput(Yaw * Sens);
+    AddControllerPitchInput(Pitch * Sens);
   }
 }
