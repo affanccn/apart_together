@@ -15,17 +15,22 @@ Saved/
 *.pdb
 *.obj
 *.log
+*.fbx
 
 # Third-party Fab / Marketplace asset packs
 Content/Adventures_woman/
 Content/CR/
 Content/Fab/
 Content/Factory_Pack_V1/
+Content/Free_Sounds_Pack/
 Content/FreeIndustrialPipesSample/
 Content/LowPolyForest/
 Content/Materials_StoneTiles/
 Content/NeonGrid/
 Content/OvergrownFactoryENV/
+Content/UnrealBucket/
+Content/VintageFactoryHangingLamp/
 Content/VintageRadio/
 Content/__ExternalActors__/OvergrownFactoryENV/
 Content/__ExternalActors__/ThirdPerson/
+UB_FreePack.png
