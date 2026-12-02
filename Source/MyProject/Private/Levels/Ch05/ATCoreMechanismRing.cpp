@@ -13,6 +13,7 @@
 AATCoreMechanismRing::AATCoreMechanismRing()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	RequiredRole = EATPlayerRole::None;
 	DefaultPromptText = FText::FromString(TEXT("\u00c7ekirdek Mekanizmas\u0131n\u0131 Hizala [E]"));
 
@@ -40,6 +41,10 @@ void AATCoreMechanismRing::BeginPlay()
 		BaseMeshZ = MeshComponent->GetRelativeLocation().Z;
 	}
 	RefreshDisplay();
+	if (CurrentStepIndex != 0)
+	{
+		SetActorTickEnabled(true);
+	}
 }
 
 void AATCoreMechanismRing::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -90,6 +95,7 @@ void AATCoreMechanismRing::Interact_Implementation(APawn* InstigatorPawn)
 
 void AATCoreMechanismRing::OnRep_StepIndex()
 {
+	SetActorTickEnabled(true);
 	RefreshDisplay();
 
 	if (ActivateSound)
@@ -130,6 +136,11 @@ void AATCoreMechanismRing::Tick(float DeltaTime)
 		FVector Loc = MeshComponent->GetRelativeLocation();
 		const float TargetZ = BaseMeshZ + static_cast<float>(CurrentStepIndex) * 20.0f;
 		Loc.Z = FMath::FInterpTo(Loc.Z, TargetZ, DeltaTime, 8.0f);
+		if (FMath::IsNearlyEqual(Loc.Z, TargetZ, 0.05f))
+		{
+			Loc.Z = TargetZ;
+			SetActorTickEnabled(false);
+		}
 		MeshComponent->SetRelativeLocation(Loc);
 	}
 	else
@@ -137,6 +148,11 @@ void AATCoreMechanismRing::Tick(float DeltaTime)
 		FRotator Rot = MeshComponent->GetRelativeRotation();
 		const float TargetYaw = static_cast<float>(CurrentStepIndex) * (360.0f / FMath::Max(2, StepCount));
 		Rot.Yaw = FMath::FInterpTo(Rot.Yaw, TargetYaw, DeltaTime, 8.0f);
+		if (FMath::IsNearlyEqual(FMath::FindDeltaAngleDegrees(Rot.Yaw, TargetYaw), 0.0f, 0.1f))
+		{
+			Rot.Yaw = TargetYaw;
+			SetActorTickEnabled(false);
+		}
 		MeshComponent->SetRelativeRotation(Rot);
 	}
 }

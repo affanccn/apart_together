@@ -23,6 +23,7 @@
 
 AATPlayerBase::AATPlayerBase() {
   PrimaryActorTick.bCanEverTick = true;
+  PrimaryActorTick.bStartWithTickEnabled = false;
   bReplicates = true;
   SetReplicateMovement(true);
 
@@ -268,6 +269,7 @@ void AATPlayerBase::Server_ReleaseLedge_Implementation() {
 }
 
 void AATPlayerBase::OnRep_IsHangingOnLedge() {
+  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap);
   if (!bIsHangingOnLedge && !bInSteamTrap && FirstPersonCamera) {
     FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
     FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
@@ -325,6 +327,7 @@ void AATPlayerBase::SetSteamTrapTensionAuthority(bool bActive,
 }
 
 void AATPlayerBase::OnRep_InSteamTrap() {
+  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap);
   if (!bInSteamTrap && !bIsHangingOnLedge && FirstPersonCamera) {
     FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
     FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);

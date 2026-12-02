@@ -7,7 +7,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/ATGameState.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Levels/Ch02/ATRescuePlatform.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
@@ -15,6 +17,7 @@
 AATCollapsibleBridge::AATCollapsibleBridge()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
@@ -140,6 +143,14 @@ void AATCollapsibleBridge::FinishCollapseAuthority()
 			3.2f);
 	}
 
+	for (TActorIterator<AATRescuePlatform> It(World); It; ++It)
+	{
+		if (AATRescuePlatform* Platform = *It)
+		{
+			Platform->EvaluateRescueConditionsAuthority();
+		}
+	}
+
 	World->GetTimerManager().SetTimer(LineTimer2, this, &AATCollapsibleBridge::PlayLine2, 3.4f, false);
 	World->GetTimerManager().SetTimer(LineTimer3, this, &AATCollapsibleBridge::PlayLine3, 8.2f, false);
 	World->GetTimerManager().SetTimer(LineTimer4, this, &AATCollapsibleBridge::PlayLine4, 11.4f, false);
@@ -214,6 +225,7 @@ void AATCollapsibleBridge::ResetBridgeAuthority()
 
 void AATCollapsibleBridge::OnRep_BridgeState()
 {
+	SetActorTickEnabled(BridgeState == EATBridgeState::Collapsing);
 	ApplyBridgeStateVisuals();
 
 	if (BridgeState == EATBridgeState::Collapsing && CollapseSound)

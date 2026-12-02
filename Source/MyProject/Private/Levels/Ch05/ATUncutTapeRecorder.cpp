@@ -116,6 +116,9 @@ void AATUncutTapeRecorder::OnDecisionStartTimer()
 
 	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
 	{
-		GS->StartCh05FinalDecisionAuthority();
+		if (GS->GetChapter5Stage() == EATChapter5Stage::SecretBayOpen)
+		{
+			GS->StartCh05FinalDecisionAuthority();
+		}
 	}
 }

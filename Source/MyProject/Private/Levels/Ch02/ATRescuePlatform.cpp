@@ -12,10 +12,12 @@
 #include "Levels/Ch02/ATSteamValve.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "TimerManager.h"
 
 AATRescuePlatform::AATRescuePlatform()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 	SetReplicateMovement(false);
 
@@ -48,6 +50,15 @@ void AATRescuePlatform::BeginPlay()
 	{
 		LandingZone->OnComponentBeginOverlap.AddDynamic(this, &AATRescuePlatform::OnLandingZoneBeginOverlap);
 	}
+}
+
+void AATRescuePlatform::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(OverlapPollTimerHandle);
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void AATRescuePlatform::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -113,6 +124,15 @@ void AATRescuePlatform::EvaluateRescueConditionsAuthority()
 
 void AATRescuePlatform::OnRep_PlatformMovement()
 {
+	SetActorTickEnabled(bIsMoving);
+
+	if (!bIsMoving && MoveStartServerTime < 0.0)
+	{
+		bArrivedAtRescueSpot = false;
+		SetActorLocation(StartLocation, false);
+		return;
+	}
+
 	if (bIsMoving && MoveSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, MoveSound, GetActorLocation());
@@ -123,13 +143,9 @@ void AATRescuePlatform::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (HasAuthority() && bArrivedAtRescueSpot && !bRescueCompleted)
-	{
-		TryCompleteRescueForOverlappingEiren();
-	}
-
 	if (!bIsMoving || MoveStartServerTime < 0.0)
 	{
+		SetActorTickEnabled(false);
 		return;
 	}
 
@@ -149,6 +165,7 @@ void AATRescuePlatform::Tick(float DeltaTime)
 	{
 		bArrivedAtRescueSpot = true;
 		bIsMoving = false;
+		SetActorTickEnabled(false);
 
 		if (ArrivedSound)
 		{
@@ -166,6 +183,15 @@ void AATRescuePlatform::Tick(float DeltaTime)
 			}
 
 			TryCompleteRescueForOverlappingEiren();
+			if (!bRescueCompleted && GetWorld())
+			{
+				GetWorld()->GetTimerManager().SetTimer(
+					OverlapPollTimerHandle,
+					this,
+					&AATRescuePlatform::TryCompleteRescueForOverlappingEiren,
+					0.15f,
+					true);
+			}
 		}
 	}
 }
@@ -175,6 +201,11 @@ void AATRescuePlatform::ResetRescuePlatformAuthority()
 	if (!HasAuthority() || bRescueCompleted)
 	{
 		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(OverlapPollTimerHandle);
 	}
 
 	bIsMoving = false;
@@ -199,6 +230,10 @@ void AATRescuePlatform::TryCompleteRescueForOverlappingEiren()
 		if (PlayerCharacter && PlayerCharacter->GetPlayerRole() == EATPlayerRole::Eiren && !PlayerCharacter->IsHangingOnLedge())
 		{
 			bRescueCompleted = true;
+			if (UWorld* World = GetWorld())
+			{
+				World->GetTimerManager().ClearTimer(OverlapPollTimerHandle);
+			}
 			if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
 			{
 				GS->SetChapter2Stage(EATChapter2Stage::RescueComplete);

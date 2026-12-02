@@ -113,11 +113,6 @@ void AATPowerDistributor::Interact_Implementation(APawn* InstigatorPawn)
 	{
 		GS->SetChapter4Stage(EATChapter4Stage::PowerSharing);
 	}
-
-	if (SwitchSound)
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, SwitchSound, GetActorLocation());
-	}
 }
 
 void AATPowerDistributor::HandlePowerAllocationChanged(EATPowerAllocation NewAllocation)

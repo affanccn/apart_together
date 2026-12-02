@@ -15,6 +15,7 @@
 AATCoreController::AATCoreController()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 	SetReplicateMovement(false);
 
@@ -214,17 +215,25 @@ void AATCoreController::ApplyStageVisuals(EATChapter5Stage Stage)
 
 void AATCoreController::OnRep_BayOpenTime()
 {
-	if (SecretBayOpenServerTime >= 0.0 && MechanismUnlockSound)
+	if (SecretBayOpenServerTime >= 0.0)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, MechanismUnlockSound, GetActorLocation());
+		SetActorTickEnabled(true);
+		if (MechanismUnlockSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, MechanismUnlockSound, GetActorLocation());
+		}
 	}
 }
 
 void AATCoreController::OnRep_GlassRiseTime()
 {
-	if (GlassRiseStartServerTime >= 0.0 && MechanismUnlockSound)
+	if (GlassRiseStartServerTime >= 0.0)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, MechanismUnlockSound, GetActorLocation());
+		SetActorTickEnabled(true);
+		if (MechanismUnlockSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, MechanismUnlockSound, GetActorLocation());
+		}
 	}
 }
 
@@ -236,6 +245,8 @@ void AATCoreController::Tick(float DeltaTime)
 	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
 	const double Now = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
 
+	bool bStillAnimating = false;
+
 	if (SecretBayDoor && SecretBayOpenServerTime >= 0.0)
 	{
 		const float SafeDur = FMath::Max(0.2f, BayOpenDuration);
@@ -245,6 +256,10 @@ void AATCoreController::Tick(float DeltaTime)
 		FVector Loc = SecretBayDoor->GetRelativeLocation();
 		Loc.Z = FMath::Lerp(StartBayZ, EndBayZ, SmoothAlpha);
 		SecretBayDoor->SetRelativeLocation(Loc);
+		if (RawAlpha < 1.0)
+		{
+			bStillAnimating = true;
+		}
 	}
 
 	if (CentralGlassCeiling && GlassRiseStartServerTime >= 0.0)
@@ -256,5 +271,14 @@ void AATCoreController::Tick(float DeltaTime)
 		FVector Loc = CentralGlassCeiling->GetRelativeLocation();
 		Loc.Z = FMath::Lerp(StartGlassZ, EndGlassZ, SmoothAlpha);
 		CentralGlassCeiling->SetRelativeLocation(Loc);
+		if (RawAlpha < 1.0)
+		{
+			bStillAnimating = true;
+		}
+	}
+
+	if (!bStillAnimating)
+	{
+		SetActorTickEnabled(false);
 	}
 }

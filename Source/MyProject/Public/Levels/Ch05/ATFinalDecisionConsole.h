@@ -24,6 +24,8 @@ public:
 	AATFinalDecisionConsole();
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 
 	virtual bool CanInteract_Implementation(APawn* InstigatorPawn) const override;
@@ -31,6 +33,11 @@ public:
 	virtual void Interact_Implementation(APawn* InstigatorPawn) override;
 
 protected:
+	void TryBindGameState();
+
+	UFUNCTION()
+	void HandleChapter5StageChanged(EATChapter5Stage NewStage);
+
 	void RefreshDisplay(EATChapter5Stage Stage, float RemainingSeconds, float BalanceProgress);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
@@ -47,4 +54,12 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> PressSound;
+
+private:
+	bool bBoundToGameState = false;
+	bool bHasCachedDisplay = false;
+	EATChapter5Stage LastDisplayedStage = EATChapter5Stage::Intro;
+	int32 LastDisplayedSecs = -1;
+	int32 LastDisplayedPct = -1;
+	FTimerHandle BindRetryTimerHandle;
 };

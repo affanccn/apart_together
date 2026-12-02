@@ -10,6 +10,7 @@
 AATRotatingGear::AATRotatingGear()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 	SetReplicateMovement(false);
 
@@ -38,6 +39,8 @@ void AATRotatingGear::BeginPlay()
 		const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
 		RotationStartServerTime = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
 	}
+
+	OnRep_RotationState();
 }
 
 void AATRotatingGear::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -95,6 +98,8 @@ void AATRotatingGear::SetAngularSpeedAuthority(float NewSpeedDegPerSec)
 
 void AATRotatingGear::OnRep_RotationState()
 {
+	SetActorTickEnabled(!FMath::IsNearlyZero(AngularSpeedDegPerSec));
+
 	if (RotatingPivot)
 	{
 		const float Angle = GetCurrentAngleDeg();

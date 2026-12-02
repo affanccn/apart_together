@@ -75,11 +75,6 @@ void AATMazeMapConsole::Interact_Implementation(APawn* InstigatorPawn)
 	bMapShutDown = !bMapShutDown;
 	OnRep_MapShutDown();
 
-	if (SwitchSound)
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, SwitchSound, GetActorLocation());
-	}
-
 	if (bMapShutDown && !bHasPlayedTrustDialogue)
 	{
 		bHasPlayedTrustDialogue = true;
@@ -100,6 +95,11 @@ void AATMazeMapConsole::Interact_Implementation(APawn* InstigatorPawn)
 void AATMazeMapConsole::OnRep_MapShutDown()
 {
 	RefreshMapDisplay();
+
+	if (SwitchSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SwitchSound, GetActorLocation());
+	}
 }
 
 void AATMazeMapConsole::RefreshMapDisplay()

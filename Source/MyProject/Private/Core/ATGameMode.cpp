@@ -213,6 +213,10 @@ void AATGameMode::TravelToChapter2Authority()
 
 	if (UWorld* World = GetWorld())
 	{
+		if (World->GetNetMode() == NM_Client)
+		{
+			return;
+		}
 		bTravelInProgress = true;
 		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter2MapPath);
 		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter2Authority: ServerTravel -> %s"), *TravelURL);
@@ -229,6 +233,10 @@ void AATGameMode::TravelToChapter3Authority()
 
 	if (UWorld* World = GetWorld())
 	{
+		if (World->GetNetMode() == NM_Client)
+		{
+			return;
+		}
 		bTravelInProgress = true;
 		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter3MapPath);
 		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter3Authority: ServerTravel -> %s"), *TravelURL);
@@ -245,6 +253,10 @@ void AATGameMode::TravelToChapter4Authority()
 
 	if (UWorld* World = GetWorld())
 	{
+		if (World->GetNetMode() == NM_Client)
+		{
+			return;
+		}
 		bTravelInProgress = true;
 		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter4MapPath);
 		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter4Authority: ServerTravel -> %s"), *TravelURL);
@@ -261,6 +273,10 @@ void AATGameMode::TravelToChapter5Authority()
 
 	if (UWorld* World = GetWorld())
 	{
+		if (World->GetNetMode() == NM_Client)
+		{
+			return;
+		}
 		bTravelInProgress = true;
 		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter5MapPath);
 		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter5Authority: ServerTravel -> %s"), *TravelURL);
@@ -315,7 +331,7 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 	FVector TargetLoc = FallenPlayer->GetActorLocation();
 	FRotator TargetRot = FallenPlayer->GetActorRotation();
 
-	const AATGameState* ATGS = World->GetGameState<AATGameState>();
+	AATGameState* ATGS = World->GetGameState<AATGameState>();
 	const EATPlayerRole PlayerRole = FallenPlayer->GetPlayerRole();
 
 	if (PlayerRole == EATPlayerRole::Eiren && ATGS && ATGS->HasActiveCheckpoint())
@@ -344,6 +360,11 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 		const EATChapter2Stage Ch2Stage = ATGS ? ATGS->GetChapter2Stage() : EATChapter2Stage::Intro;
 		if (Ch2Stage != EATChapter2Stage::RescueComplete && Ch2Stage != EATChapter2Stage::Chapter2Complete)
 		{
+			if (ATGS && Ch2Stage == EATChapter2Stage::BridgeCollapsed)
+			{
+				ATGS->SetChapter2Stage(EATChapter2Stage::GearBridgePuzzle);
+			}
+
 			for (TActorIterator<AATCollapsibleBridge> It(World); It; ++It)
 			{
 				if (AATCollapsibleBridge* Bridge = *It)

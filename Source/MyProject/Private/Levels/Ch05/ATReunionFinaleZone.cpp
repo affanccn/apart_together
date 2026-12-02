@@ -15,6 +15,7 @@
 AATReunionFinaleZone::AATReunionFinaleZone()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 	SetReplicateMovement(false);
 
@@ -51,13 +52,47 @@ void AATReunionFinaleZone::BeginPlay()
 	{
 		ReunionTriggerBox->OnComponentBeginOverlap.AddDynamic(this, &AATReunionFinaleZone::OnReunionBeginOverlap);
 	}
+
+	TryBindGameState();
+}
+
+void AATReunionFinaleZone::TryBindGameState()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (AATGameState* GS = World->GetGameState<AATGameState>())
+	{
+		if (!bBoundToGameState)
+		{
+			bBoundToGameState = true;
+			GS->OnChapter5StageChanged.AddDynamic(this, &AATReunionFinaleZone::HandleChapter5StageChanged);
+		}
+		HandleChapter5StageChanged(GS->GetChapter5Stage());
+	}
+	else
+	{
+		World->GetTimerManager().SetTimer(BindRetryTimerHandle, this, &AATReunionFinaleZone::TryBindGameState, 0.2f, false);
+	}
 }
 
 void AATReunionFinaleZone::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UWorld* World = GetWorld())
 	{
+		World->GetTimerManager().ClearTimer(BindRetryTimerHandle);
 		World->GetTimerManager().ClearTimer(GateDelayTimerHandle);
+		if (bBoundToGameState)
+		{
+			if (AATGameState* GS = World->GetGameState<AATGameState>())
+			{
+				GS->OnChapter5StageChanged.RemoveDynamic(this, &AATReunionFinaleZone::HandleChapter5StageChanged);
+			}
+			bBoundToGameState = false;
+		}
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -101,7 +136,68 @@ void AATReunionFinaleZone::OnReunionBeginOverlap(UPrimitiveComponent* Overlapped
 	}
 
 	const bool bSoloTesting = (GS->PlayerArray.Num() <= 1);
-	if ((bEirenArrived && bKaelArrived) || bSoloTesting)
+	if ((bEirenArrived && bKaelArrived) || (bSoloTesting && (bEirenArrived || bKaelArrived)))
+	{
+		bFinaleTriggered = true;
+		GS->TriggerReunionFinaleSequenceAuthority();
+
+		if (World)
+		{
+			World->GetTimerManager().SetTimer(
+				GateDelayTimerHandle,
+				this,
+				&AATReunionFinaleZone::StartGateOpeningAuthority,
+				14.5f,
+				false);
+		}
+	}
+}
+
+void AATReunionFinaleZone::HandleChapter5StageChanged(EATChapter5Stage NewStage)
+{
+	if (HasAuthority() && NewStage == EATChapter5Stage::BalanceAchieved && !bFinaleTriggered)
+	{
+		CheckOverlappingPlayersForFinaleAuthority();
+	}
+}
+
+void AATReunionFinaleZone::CheckOverlappingPlayersForFinaleAuthority()
+{
+	if (!HasAuthority() || bFinaleTriggered || !ReunionTriggerBox)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+	if (!GS || GS->GetChapter5Stage() != EATChapter5Stage::BalanceAchieved)
+	{
+		return;
+	}
+
+	TArray<AActor*> OverlappingPlayers;
+	ReunionTriggerBox->GetOverlappingActors(OverlappingPlayers, AATPlayerBase::StaticClass());
+	for (AActor* Actor : OverlappingPlayers)
+	{
+		const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(Actor);
+		if (!PlayerCharacter)
+		{
+			continue;
+		}
+
+		const EATPlayerRole OverlapRole = PlayerCharacter->GetPlayerRole();
+		if (OverlapRole == EATPlayerRole::Eiren)
+		{
+			bEirenArrived = true;
+		}
+		else if (OverlapRole == EATPlayerRole::Kael)
+		{
+			bKaelArrived = true;
+		}
+	}
+
+	const bool bSoloTesting = (GS->PlayerArray.Num() <= 1);
+	if ((bEirenArrived && bKaelArrived) || (bSoloTesting && (bEirenArrived || bKaelArrived)))
 	{
 		bFinaleTriggered = true;
 		GS->TriggerReunionFinaleSequenceAuthority();
@@ -133,6 +229,8 @@ void AATReunionFinaleZone::StartGateOpeningAuthority()
 
 void AATReunionFinaleZone::OnRep_GateOpenStart()
 {
+	SetActorTickEnabled(GateOpenStartServerTime >= 0.0);
+
 	if (GateOpenStartServerTime >= 0.0 && GateOpenSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, GateOpenSound, GetActorLocation());
@@ -143,53 +241,9 @@ void AATReunionFinaleZone::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (HasAuthority() && !bFinaleTriggered && ReunionTriggerBox)
-	{
-		UWorld* World = GetWorld();
-		AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
-		if (GS && GS->GetChapter5Stage() == EATChapter5Stage::BalanceAchieved)
-		{
-			TArray<AActor*> OverlappingPlayers;
-			ReunionTriggerBox->GetOverlappingActors(OverlappingPlayers, AATPlayerBase::StaticClass());
-			for (AActor* Actor : OverlappingPlayers)
-			{
-				const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(Actor);
-				if (!PlayerCharacter)
-				{
-					continue;
-				}
-				const EATPlayerRole OverlapRole = PlayerCharacter->GetPlayerRole();
-				if (OverlapRole == EATPlayerRole::Eiren)
-				{
-					bEirenArrived = true;
-				}
-				else if (OverlapRole == EATPlayerRole::Kael)
-				{
-					bKaelArrived = true;
-				}
-			}
-
-			const bool bSoloTesting = (GS->PlayerArray.Num() <= 1);
-			if ((bEirenArrived && bKaelArrived) || bSoloTesting)
-			{
-				bFinaleTriggered = true;
-				GS->TriggerReunionFinaleSequenceAuthority();
-
-				if (World)
-				{
-					World->GetTimerManager().SetTimer(
-						GateDelayTimerHandle,
-						this,
-						&AATReunionFinaleZone::StartGateOpeningAuthority,
-						14.5f,
-						false);
-				}
-			}
-		}
-	}
-
 	if (!MainExitGateMesh || GateOpenStartServerTime < 0.0)
 	{
+		SetActorTickEnabled(false);
 		return;
 	}
 
@@ -204,4 +258,9 @@ void AATReunionFinaleZone::Tick(float DeltaTime)
 	FVector Loc = MainExitGateMesh->GetRelativeLocation();
 	Loc.Z = FMath::Lerp(StartGateRelativeZ, EndGateRelativeZ, SmoothAlpha);
 	MainExitGateMesh->SetRelativeLocation(Loc);
+
+	if (RawAlpha >= 1.0)
+	{
+		SetActorTickEnabled(false);
+	}
 }

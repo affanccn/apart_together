@@ -14,6 +14,7 @@
 AATRailCabin::AATRailCabin()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 	SetReplicateMovement(false);
 
@@ -139,6 +140,8 @@ void AATRailCabin::StartMovementAuthority(double AuthoritativeStartTime)
 
 void AATRailCabin::OnRep_MovementState()
 {
+	SetActorTickEnabled(bIsMoving && !bReachedDestination);
+
 	if (bIsMoving && CabinMoveSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, CabinMoveSound, GetActorLocation());
@@ -151,6 +154,7 @@ void AATRailCabin::Tick(float DeltaTime)
 
 	if (!bIsMoving || MoveStartServerTime < 0.0)
 	{
+		SetActorTickEnabled(false);
 		return;
 	}
 
@@ -169,6 +173,7 @@ void AATRailCabin::Tick(float DeltaTime)
 	{
 		bReachedDestination = true;
 		bIsMoving = false;
+		SetActorTickEnabled(false);
 
 		if (HasAuthority() && bTriggersChapter1Complete)
 		{

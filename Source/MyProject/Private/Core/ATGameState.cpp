@@ -39,6 +39,8 @@ void AATGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AATGameState, Chapter5Stage);
 	DOREPLIFETIME(AATGameState, Ch05Ending);
 	DOREPLIFETIME(AATGameState, Ch05OverheatStartServerTime);
+	DOREPLIFETIME(AATGameState, Ch05OverheatPausedAtServerTime);
+	DOREPLIFETIME(AATGameState, Ch05OverheatPausedAccumulated);
 	DOREPLIFETIME(AATGameState, Ch05OverheatDuration);
 	DOREPLIFETIME(AATGameState, Ch05BalanceHoldStartServerTime);
 	DOREPLIFETIME(AATGameState, Ch05BalanceHoldDuration);
@@ -110,7 +112,10 @@ float AATGameState::GetCh05RemainingOverheatSeconds() const
 	{
 		return Ch05OverheatDuration;
 	}
-	const double Elapsed = FMath::Max(0.0, GetAuthoritativeServerTime() - Ch05OverheatStartServerTime);
+	const double EffectiveNow = (Ch05OverheatPausedAtServerTime >= 0.0)
+		? Ch05OverheatPausedAtServerTime
+		: GetAuthoritativeServerTime();
+	const double Elapsed = FMath::Max(0.0, EffectiveNow - Ch05OverheatStartServerTime - Ch05OverheatPausedAccumulated);
 	return FMath::Max(0.0f, Ch05OverheatDuration - static_cast<float>(Elapsed));
 }
 
@@ -220,6 +225,7 @@ void AATGameState::SubmitCh05FinalChoiceAuthority(EATPlayerRole InRole, EATFinal
 		if (Ch05BalanceHoldStartServerTime < 0.0)
 		{
 			Ch05BalanceHoldStartServerTime = GetAuthoritativeServerTime();
+			Ch05OverheatPausedAtServerTime = Ch05BalanceHoldStartServerTime;
 			if (World)
 			{
 				World->GetTimerManager().PauseTimer(Ch05OverheatTimer);
@@ -239,6 +245,11 @@ void AATGameState::SubmitCh05FinalChoiceAuthority(EATPlayerRole InRole, EATFinal
 	else
 	{
 		Ch05BalanceHoldStartServerTime = -1.0;
+		if (Ch05OverheatPausedAtServerTime >= 0.0)
+		{
+			Ch05OverheatPausedAccumulated += FMath::Max(0.0, GetAuthoritativeServerTime() - Ch05OverheatPausedAtServerTime);
+			Ch05OverheatPausedAtServerTime = -1.0;
+		}
 		if (World)
 		{
 			World->GetTimerManager().ClearTimer(Ch05BalanceHoldTimer);
@@ -280,6 +291,8 @@ void AATGameState::ResetCh05DecisionAuthority()
 	EirenFinalChoice = EATFinalChoice::None;
 	KaelFinalChoice = EATFinalChoice::None;
 	Ch05BalanceHoldStartServerTime = -1.0;
+	Ch05OverheatPausedAtServerTime = -1.0;
+	Ch05OverheatPausedAccumulated = 0.0;
 	Ch05OverheatStartServerTime = GetAuthoritativeServerTime();
 
 	if (Ch05Ending != EATCh05EndingType::None)
@@ -324,6 +337,8 @@ void AATGameState::TriggerBadEndingAuthority(EATCh05EndingType EndingType, const
 	}
 
 	Ch05BalanceHoldStartServerTime = -1.0;
+	Ch05OverheatPausedAtServerTime = -1.0;
+	Ch05OverheatPausedAccumulated = 0.0;
 	Ch05Ending = EndingType;
 	OnRep_Ch05Ending();
 	SetChapter5Stage(EATChapter5Stage::BadEndingLocked);

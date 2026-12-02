@@ -88,6 +88,7 @@ protected:
 
 private:
 	bool bHasPlayedDialogue = false;
+	double LastCuePlayTime = -10.0;
 	FTimerHandle Line2TimerHandle;
 	FTimerHandle Line3TimerHandle;
 };

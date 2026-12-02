@@ -10,6 +10,7 @@
 AATSyncedDoor::AATSyncedDoor()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
@@ -54,6 +55,8 @@ void AATSyncedDoor::SetDoorOpenAuthority(bool bNewOpen)
 
 void AATSyncedDoor::OnRep_IsOpen()
 {
+	SetActorTickEnabled(true);
+
 	if (DoorMoveSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, DoorMoveSound, GetActorLocation());
@@ -82,5 +85,10 @@ void AATSyncedDoor::Tick(float DeltaTime)
 			DeltaTime,
 			SlideSpeed);
 		DoorMesh->SetRelativeLocation(NextLocation);
+	}
+	else
+	{
+		DoorMesh->SetRelativeLocation(TargetRelativeLocation);
+		SetActorTickEnabled(false);
 	}
 }

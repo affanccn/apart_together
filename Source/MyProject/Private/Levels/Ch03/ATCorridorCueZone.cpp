@@ -55,7 +55,13 @@ void AATCorridorCueZone::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedCo
 
 	if (ProximityCueSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, ProximityCueSound, GetActorLocation());
+		const UWorld* World = GetWorld();
+		const double Now = World ? World->GetTimeSeconds() : 0.0;
+		if ((Now - LastCuePlayTime) >= 3.0)
+		{
+			LastCuePlayTime = Now;
+			UGameplayStatics::PlaySoundAtLocation(this, ProximityCueSound, GetActorLocation());
+		}
 	}
 
 	if (!HasAuthority())

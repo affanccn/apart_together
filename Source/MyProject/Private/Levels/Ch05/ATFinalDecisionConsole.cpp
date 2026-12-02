@@ -7,10 +7,13 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "TimerManager.h"
 
 AATFinalDecisionConsole::AATFinalDecisionConsole()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.TickInterval = 0.2f;
 	RequiredRole = EATPlayerRole::None;
 	DefaultPromptText = FText::FromString(TEXT("Son Karar\u0131 Se\u00e7 [E]"));
 
@@ -27,7 +30,70 @@ AATFinalDecisionConsole::AATFinalDecisionConsole()
 void AATFinalDecisionConsole::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
+	bHasCachedDisplay = false;
 	RefreshDisplay(EATChapter5Stage::Intro, 90.0f, 0.0f);
+}
+
+void AATFinalDecisionConsole::BeginPlay()
+{
+	Super::BeginPlay();
+	bHasCachedDisplay = false;
+	TryBindGameState();
+}
+
+void AATFinalDecisionConsole::TryBindGameState()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (AATGameState* GS = World->GetGameState<AATGameState>())
+	{
+		if (!bBoundToGameState)
+		{
+			bBoundToGameState = true;
+			GS->OnChapter5StageChanged.AddDynamic(this, &AATFinalDecisionConsole::HandleChapter5StageChanged);
+		}
+		HandleChapter5StageChanged(GS->GetChapter5Stage());
+	}
+	else
+	{
+		RefreshDisplay(EATChapter5Stage::Intro, 90.0f, 0.0f);
+		World->GetTimerManager().SetTimer(BindRetryTimerHandle, this, &AATFinalDecisionConsole::TryBindGameState, 0.2f, false);
+	}
+}
+
+void AATFinalDecisionConsole::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(BindRetryTimerHandle);
+		if (bBoundToGameState)
+		{
+			if (AATGameState* GS = World->GetGameState<AATGameState>())
+			{
+				GS->OnChapter5StageChanged.RemoveDynamic(this, &AATFinalDecisionConsole::HandleChapter5StageChanged);
+			}
+			bBoundToGameState = false;
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void AATFinalDecisionConsole::HandleChapter5StageChanged(EATChapter5Stage NewStage)
+{
+	SetActorTickEnabled(NewStage == EATChapter5Stage::FinalDecision);
+
+	if (const AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
+	{
+		RefreshDisplay(NewStage, GS->GetCh05RemainingOverheatSeconds(), GS->GetCh05BalanceHoldProgress());
+	}
+	else
+	{
+		RefreshDisplay(NewStage, 90.0f, 0.0f);
+	}
 }
 
 bool AATFinalDecisionConsole::CanInteract_Implementation(APawn* InstigatorPawn) const
@@ -122,6 +188,22 @@ void AATFinalDecisionConsole::RefreshDisplay(EATChapter5Stage Stage, float Remai
 		return;
 	}
 
+	const int32 Secs = FMath::CeilToInt(RemainingSeconds);
+	const int32 Pct = (ConsoleChoice == EATFinalChoice::Balance && BalanceProgress > 0.0f)
+		? FMath::RoundToInt(BalanceProgress * 100.0f)
+		: -1;
+
+	if (bHasCachedDisplay && Stage == LastDisplayedStage &&
+		(Stage != EATChapter5Stage::FinalDecision || (Secs == LastDisplayedSecs && Pct == LastDisplayedPct)))
+	{
+		return;
+	}
+
+	bHasCachedDisplay = true;
+	LastDisplayedStage = Stage;
+	LastDisplayedSecs = Secs;
+	LastDisplayedPct = Pct;
+
 	if (Stage == EATChapter5Stage::BadEndingLocked)
 	{
 		StatusText->SetTextRenderColor(FColor(255, 90, 90, 255));
@@ -138,10 +220,8 @@ void AATFinalDecisionConsole::RefreshDisplay(EATChapter5Stage Stage, float Remai
 
 	if (Stage == EATChapter5Stage::FinalDecision)
 	{
-		const int32 Secs = FMath::CeilToInt(RemainingSeconds);
-		if (ConsoleChoice == EATFinalChoice::Balance && BalanceProgress > 0.0f)
+		if (Pct >= 0)
 		{
-			const int32 Pct = FMath::RoundToInt(BalanceProgress * 100.0f);
 			StatusText->SetTextRenderColor(FColor(120, 245, 145, 255));
 			StatusText->SetText(FText::FromString(FString::Printf(TEXT("%s\nDENGE: %%%d (%ds)"), *ConsoleTitleASCII, Pct, Secs)));
 		}

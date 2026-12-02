@@ -11,6 +11,7 @@
 UATInteractionComponent::UATInteractionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickInterval = 0.05f;
 	SetIsReplicatedByDefault(true);
 }
 

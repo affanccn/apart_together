@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Core/ATTypes.h"
 #include "ATReunionFinaleZone.generated.h"
 
 class UBoxComponent;
@@ -39,6 +40,11 @@ protected:
 	UFUNCTION()
 	void OnRep_GateOpenStart();
 
+	UFUNCTION()
+	void HandleChapter5StageChanged(EATChapter5Stage NewStage);
+
+	void TryBindGameState();
+	void CheckOverlappingPlayersForFinaleAuthority();
 	void StartGateOpeningAuthority();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
@@ -66,8 +72,10 @@ protected:
 	TObjectPtr<USoundBase> GateOpenSound;
 
 private:
+	bool bBoundToGameState = false;
 	bool bEirenArrived = false;
 	bool bKaelArrived = false;
 	bool bFinaleTriggered = false;
+	FTimerHandle BindRetryTimerHandle;
 	FTimerHandle GateDelayTimerHandle;
 };

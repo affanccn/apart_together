@@ -13,6 +13,7 @@
 AATSyncedLever::AATSyncedLever()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 	RequiredRole = EATPlayerRole::None;
 	DefaultPromptText = FText::FromString(TEXT("Pirin\u00E7 Kolu \u00C7ek [E]"));
@@ -181,6 +182,8 @@ void AATSyncedLever::ResetAfterResistanceTimeout()
 
 void AATSyncedLever::OnRep_LeverState()
 {
+	SetActorTickEnabled(true);
+
 	if (LeverState == EATLeverState::PullingResistance && ResistanceSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ResistanceSound, GetActorLocation());
@@ -236,4 +239,11 @@ void AATSyncedLever::Tick(float DeltaTime)
 
 	CurrentHandlePitch = FMath::FInterpTo(CurrentHandlePitch, TargetPitch, DeltaTime, 14.0f);
 	HandleMesh->SetRelativeRotation(FRotator(CurrentHandlePitch, 0.f, 0.f));
+
+	if (LeverState != EATLeverState::PullingResistance && FMath::IsNearlyEqual(CurrentHandlePitch, TargetPitch, 0.1f))
+	{
+		CurrentHandlePitch = TargetPitch;
+		HandleMesh->SetRelativeRotation(FRotator(CurrentHandlePitch, 0.f, 0.f));
+		SetActorTickEnabled(false);
+	}
 }

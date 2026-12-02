@@ -127,10 +127,14 @@ void AATDialWheel::RefreshVisualState(bool bPlayTurnSound)
 {
 	if (MeshComponent)
 	{
-		MeshComponent->SetRelativeRotation(FRotator(0.f, 0.f, CurrentSymbolIndex * 90.0f));
 		if (DialMaterials.IsValidIndex(CurrentSymbolIndex) && DialMaterials[CurrentSymbolIndex])
 		{
+			MeshComponent->SetRelativeRotation(FRotator::ZeroRotator);
 			MeshComponent->SetMaterial(0, DialMaterials[CurrentSymbolIndex]);
+		}
+		else
+		{
+			MeshComponent->SetRelativeRotation(FRotator(0.f, 0.f, CurrentSymbolIndex * 90.0f));
 		}
 	}
 

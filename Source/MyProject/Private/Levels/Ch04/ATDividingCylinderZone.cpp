@@ -14,6 +14,7 @@
 AATDividingCylinderZone::AATDividingCylinderZone()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 	SetReplicateMovement(false);
 
@@ -92,6 +93,8 @@ void AATDividingCylinderZone::OnTriggerBeginOverlap(UPrimitiveComponent* Overlap
 
 void AATDividingCylinderZone::OnRep_RiseState()
 {
+	SetActorTickEnabled(bIsRising);
+
 	if (bIsRising && RiseSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, RiseSound, GetActorLocation());
@@ -104,6 +107,7 @@ void AATDividingCylinderZone::Tick(float DeltaTime)
 
 	if (!bIsRising || RiseStartServerTime < 0.0 || !CylinderMesh)
 	{
+		SetActorTickEnabled(false);
 		return;
 	}
 
@@ -117,4 +121,9 @@ void AATDividingCylinderZone::Tick(float DeltaTime)
 
 	const float NewZ = FMath::Lerp(StartRelativeZ, EndRelativeZ, SmoothAlpha);
 	CylinderMesh->SetRelativeLocation(FVector(0.0f, 0.0f, NewZ));
+
+	if (RawAlpha >= 1.0)
+	{
+		SetActorTickEnabled(false);
+	}
 }

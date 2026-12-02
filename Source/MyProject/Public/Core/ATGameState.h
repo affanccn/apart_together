@@ -196,6 +196,12 @@ protected:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Ch05")
 	double Ch05OverheatStartServerTime = -1.0;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Ch05")
+	double Ch05OverheatPausedAtServerTime = -1.0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Ch05")
+	double Ch05OverheatPausedAccumulated = 0.0;
+
 	UPROPERTY(Replicated, EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Ch05")
 	float Ch05OverheatDuration = 90.0f;
 
