@@ -1,11 +1,15 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Levels/Ch01/ATRailCabin.h"
+#include "Characters/ATPlayerBase.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/ATGameMode.h"
 #include "Core/ATGameState.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
@@ -15,6 +19,7 @@ AATRailCabin::AATRailCabin()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
 	bReplicates = true;
 	SetReplicateMovement(false);
 
@@ -158,7 +163,7 @@ void AATRailCabin::Tick(float DeltaTime)
 		return;
 	}
 
-	const UWorld* World = GetWorld();
+	UWorld* World = GetWorld();
 	const AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
 	const double Now = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : MoveStartServerTime);
 
@@ -166,8 +171,89 @@ void AATRailCabin::Tick(float DeltaTime)
 	const double RawAlpha = FMath::Clamp((Now - MoveStartServerTime) / static_cast<double>(SafeDuration), 0.0, 1.0);
 	const float SmoothAlpha = FMath::InterpEaseInOut(0.0f, 1.0f, static_cast<float>(RawAlpha), 2.0f);
 
+	const FVector OldLocation = GetActorLocation();
 	const FVector DesiredLocation = StartLocation + MoveDirection.GetSafeNormal() * TravelDistance * SmoothAlpha;
+	const FVector Delta = DesiredLocation - OldLocation;
+
+	TArray<AATPlayerBase*> Riders;
+	if (World && FloorMesh && !Delta.IsNearlyZero())
+	{
+		const FBox OldFloorBox = FloorMesh->Bounds.GetBox();
+		for (TActorIterator<AATPlayerBase> It(World); It; ++It)
+		{
+			AATPlayerBase* Player = *It;
+			if (!Player || (!HasAuthority() && !Player->IsLocallyControlled()))
+			{
+				continue;
+			}
+
+			const UCharacterMovementComponent* CMC = Player->GetCharacterMovement();
+			if (CMC && CMC->GetMovementBase() == FloorMesh)
+			{
+				Riders.Add(Player);
+				continue;
+			}
+
+			const UCapsuleComponent* Capsule = Player->GetCapsuleComponent();
+			const float CapsuleHalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 96.0f;
+			const FVector PlayerLoc = Player->GetActorLocation();
+			const float FootZ = PlayerLoc.Z - CapsuleHalfHeight;
+
+			const bool bInsideXY =
+				PlayerLoc.X >= (OldFloorBox.Min.X - 30.0f) && PlayerLoc.X <= (OldFloorBox.Max.X + 30.0f) &&
+				PlayerLoc.Y >= (OldFloorBox.Min.Y - 30.0f) && PlayerLoc.Y <= (OldFloorBox.Max.Y + 30.0f);
+			const bool bNearFloorZ =
+				FootZ >= (OldFloorBox.Min.Z - 40.0f) && FootZ <= (OldFloorBox.Max.Z + 50.0f);
+
+			if (bInsideXY && bNearFloorZ)
+			{
+				Riders.Add(Player);
+			}
+		}
+	}
+
 	SetActorLocation(DesiredLocation, false);
+
+	if (FloorMesh && !Riders.IsEmpty())
+	{
+		FloorMesh->UpdateComponentToWorld();
+		const FBox NewFloorBox = FloorMesh->Bounds.GetBox();
+
+		for (AATPlayerBase* Player : Riders)
+		{
+			if (!Player)
+			{
+				continue;
+			}
+
+			UCharacterMovementComponent* CMC = Player->GetCharacterMovement();
+			const UCapsuleComponent* Capsule = Player->GetCapsuleComponent();
+			const float CapsuleHalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 96.0f;
+
+			if (Delta.Z > 0.0f)
+			{
+				FVector NewPlayerLoc = Player->GetActorLocation() + Delta;
+				NewPlayerLoc.Z = FMath::Max(NewPlayerLoc.Z, NewFloorBox.Max.Z + CapsuleHalfHeight + 2.0f);
+				Player->SetActorLocation(NewPlayerLoc, false, nullptr, ETeleportType::TeleportPhysics);
+
+				if (CMC)
+				{
+					if (CMC->Velocity.Z < 0.0f)
+					{
+						CMC->Velocity.Z = 0.0f;
+					}
+					if (CMC->IsFalling())
+					{
+						CMC->SetMovementMode(MOVE_Walking);
+					}
+				}
+			}
+			else if (Delta.Z <= 0.0f && CMC && CMC->GetMovementBase() != FloorMesh && CMC->Velocity.Z <= 5.0f)
+			{
+				Player->SetActorLocation(Player->GetActorLocation() + Delta, false, nullptr, ETeleportType::TeleportPhysics);
+			}
+		}
+	}
 
 	if (RawAlpha >= 1.0 && !bReachedDestination)
 	{
