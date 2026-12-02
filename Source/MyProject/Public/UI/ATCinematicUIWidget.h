@@ -81,6 +81,7 @@ protected:
 	void TryBindGameState();
 	void DetectCurrentChapterIntro();
 	void UpdateInputModeForOverlays();
+	void PurgeLegacyPrototypeWidgets();
 
 	void RefreshRoleMedallion();
 	void RefreshInteractPrompt();

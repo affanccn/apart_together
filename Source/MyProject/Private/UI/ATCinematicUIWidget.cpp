@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/ATCinematicUIWidget.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Characters/ATPlayerBase.h"
@@ -751,9 +752,8 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						.Padding(FMargin(0.0f, 8.0f, 0.0f, 0.0f))
 						[
 							SAssignNew(EndSubtitleText, STextBlock)
-							.Font(MakeATFont("Regular", 13.0f, 40))
+							.Font(MakeATFont("Regular", 12.5f, 180))
 							.ColorAndOpacity(ATCinematicPalette::MutedSilver)
-							.AutoWrapText(true)
 							.Justification(ETextJustify::Center)
 						]
 						+ SVerticalBox::Slot()
@@ -1715,6 +1715,7 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	// 6. Chapter End Animated Film Interlude, Ken Burns & Progress
 	if ((bChapterEndVisible || bBadEndingVisible || bCreditsVisible) && CinematicOverlayRoot.IsValid())
 	{
+		PurgeLegacyPrototypeWidgets();
 		CinematicCurtainAlpha = FMath::Min(1.0f, CinematicCurtainAlpha + InDeltaTime * 1.4f);
 		CinematicOverlayRoot->SetRenderOpacity(CinematicCurtainAlpha);
 
@@ -1813,9 +1814,9 @@ void UATCinematicUIWidget::RefreshRoleMedallion()
 		if (KeyLegendText.IsValid())
 		{
 #if !UE_BUILD_SHIPPING
-			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab] G\u00fcnl\u00fck   \u00b7   [F] Fener   \u00b7   [Q] Karakter")));
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab] G\u00fcnl\u00fck   \u00b7   [F] Fener   \u00b7   [Q] Karakter   \u00b7   [P] Men\u00fc")));
 #else
-			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab] G\u00fcnl\u00fck   \u00b7   [F] Fener")));
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab] G\u00fcnl\u00fck   \u00b7   [F] Fener   \u00b7   [ESC] Men\u00fc")));
 #endif
 		}
 	}
@@ -1832,9 +1833,9 @@ void UATCinematicUIWidget::RefreshRoleMedallion()
 		if (KeyLegendText.IsValid())
 		{
 #if !UE_BUILD_SHIPPING
-			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Q] Karakter")));
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Q] Karakter   \u00b7   [P] Men\u00fc")));
 #else
-			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz")));
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [ESC] Men\u00fc")));
 #endif
 		}
 	}
@@ -2207,11 +2208,35 @@ void UATCinematicUIWidget::HandleCh05FinaleCreditsReady()
 	ShowFinaleCreditsScreen();
 }
 
+void UATCinematicUIWidget::PurgeLegacyPrototypeWidgets()
+{
+	TArray<UUserWidget*> LegacyWidgets;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, LegacyWidgets, UUserWidget::StaticClass(), false);
+	for (UUserWidget* Widget : LegacyWidgets)
+	{
+		if (!Widget || Widget == this)
+		{
+			continue;
+		}
+
+		const FString ClassName = GetNameSafe(Widget->GetClass());
+		if (ClassName.Contains(TEXT("WBP_HUD")) ||
+			ClassName.Contains(TEXT("WBP_DialogueSubtitle")) ||
+			ClassName.Contains(TEXT("WBP_Notebook")) ||
+			ClassName.Contains(TEXT("WBP_ChapterEnd")))
+		{
+			Widget->SetVisibility(ESlateVisibility::Collapsed);
+			Widget->RemoveFromParent();
+		}
+	}
+}
+
 void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 {
 	CloseNotebook();
 	ClosePauseMenu();
 	DismissMainMenu();
+	PurgeLegacyPrototypeWidgets();
 
 	bChapterEndVisible = true;
 	bBadEndingVisible = false;
@@ -2356,7 +2381,7 @@ void UATCinematicUIWidget::ApplyCurrentBeatVisuals()
 	const FATCinematicBeat& Beat = ActiveInterludeBeats[CurrentInterludeBeatIndex];
 	if (EndEyebrowText.IsValid())  { EndEyebrowText->SetText(FText::FromString(Beat.SceneTag)); }
 	if (EndHeadingText.IsValid())  { EndHeadingText->SetText(FText::FromString(Beat.Heading)); }
-	if (EndSubtitleText.IsValid()) { EndSubtitleText->SetText(FText::FromString(TEXT("A P A R T   T O G E T H E R"))); }
+	if (EndSubtitleText.IsValid()) { EndSubtitleText->SetText(FText::FromString(TEXT("APART TOGETHER"))); }
 	if (EndEpigraphText.IsValid()) { EndEpigraphText->SetText(FText::FromString(Beat.Narration)); }
 }
 
@@ -2398,6 +2423,7 @@ void UATCinematicUIWidget::ShowBadEndingScreen(EATCh05EndingType EndingType)
 {
 	CloseNotebook();
 	ClosePauseMenu();
+	PurgeLegacyPrototypeWidgets();
 
 	bChapterEndVisible = false;
 	bBadEndingVisible = true;
@@ -2452,6 +2478,7 @@ void UATCinematicUIWidget::ShowFinaleCreditsScreen()
 {
 	CloseNotebook();
 	ClosePauseMenu();
+	PurgeLegacyPrototypeWidgets();
 
 	bChapterEndVisible = false;
 	bBadEndingVisible = false;

@@ -122,7 +122,7 @@ void AATPlayerController::InitializeCinematicUI()
 	if (CinematicUIWidget)
 	{
 		CinematicUIWidget->InitializeForController(this);
-		CinematicUIWidget->AddToPlayerScreen(100);
+		CinematicUIWidget->AddToPlayerScreen(500);
 		RefreshActivePawnUI();
 	}
 }
@@ -310,10 +310,11 @@ void AATPlayerController::SetupInputComponent()
 	}
 
 	InputComponent->BindKey(EKeys::F, IE_Pressed, this, &AATPlayerController::OnLanternTogglePressed);
-	InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AATPlayerController::OnChapterContinuePressed);
-	InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AATPlayerController::OnSpaceBarPressed);
+	InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AATPlayerController::OnChapterContinuePressed).bExecuteWhenPaused = true;
+	InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AATPlayerController::OnSpaceBarPressed).bExecuteWhenPaused = true;
 	InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AATPlayerController::OnRetryDecisionPressed);
-	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed);
+	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed).bExecuteWhenPaused = true;
+	InputComponent->BindKey(EKeys::P, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed).bExecuteWhenPaused = true;
 
 #if !UE_BUILD_SHIPPING
 	if (EnhancedInput && DebugSwitchRoleAction)
