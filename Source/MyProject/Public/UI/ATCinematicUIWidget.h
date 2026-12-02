@@ -4,8 +4,6 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Brushes/SlateColorBrush.h"
-#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Core/ATTypes.h"
 #include "Styling/SlateBrush.h"
 #include "Styling/SlateTypes.h"
@@ -121,24 +119,24 @@ protected:
 	TWeakObjectPtr<UATNotebookComponent> CachedNotebookComp;
 
 private:
-	// Member Slate brushes & styles (must outlive widget rendering)
-	FSlateRoundedBoxBrush ObsidianCardBrush;
-	FSlateRoundedBoxBrush SubtitlePanelBrush;
-	FSlateRoundedBoxBrush KeycapBadgeBrush;
-	FSlateRoundedBoxBrush LeatherCoverBrush;
-	FSlateRoundedBoxBrush ParchmentPageBrush;
-	FSlateRoundedBoxBrush PortraitFrameBrush;
-	FSlateRoundedBoxBrush TensionTrackBrush;
-	FSlateRoundedBoxBrush TensionFillBrush;
-	FSlateRoundedBoxBrush EntrySelectedBrush;
+	// Member Slate brushes & styles (must outlive widget rendering; stored as FSlateBrush so UHT vtable helper ctor can default-construct)
+	FSlateBrush ObsidianCardBrush;
+	FSlateBrush SubtitlePanelBrush;
+	FSlateBrush KeycapBadgeBrush;
+	FSlateBrush LeatherCoverBrush;
+	FSlateBrush ParchmentPageBrush;
+	FSlateBrush PortraitFrameBrush;
+	FSlateBrush TensionTrackBrush;
+	FSlateBrush TensionFillBrush;
+	FSlateBrush EntrySelectedBrush;
 
-	FSlateColorBrush BrassHairlineBrush;
-	FSlateColorBrush SpeakerAccentBrush;
-	FSlateColorBrush ReticleDotBrush;
-	FSlateColorBrush CurtainBrush;
-	FSlateColorBrush LetterboxBrush;
-	FSlateColorBrush DimScrimBrush;
-	FSlateColorBrush PageSpineBrush;
+	FSlateBrush BrassHairlineBrush;
+	FSlateBrush SpeakerAccentBrush;
+	FSlateBrush ReticleDotBrush;
+	FSlateBrush CurtainBrush;
+	FSlateBrush LetterboxBrush;
+	FSlateBrush DimScrimBrush;
+	FSlateBrush PageSpineBrush;
 
 	FSlateBrush EirenPortraitBrush;
 	FSlateBrush KaelPortraitBrush;

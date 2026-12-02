@@ -188,7 +188,7 @@ void AATRailCabin::Tick(float DeltaTime)
 			}
 
 			const UCharacterMovementComponent* CMC = Player->GetCharacterMovement();
-			if (CMC && CMC->GetMovementBase() == FloorMesh)
+			if (CMC && CMC->GetMovementBaseObject() == FloorMesh.Get())
 			{
 				Riders.Add(Player);
 				continue;
@@ -248,7 +248,7 @@ void AATRailCabin::Tick(float DeltaTime)
 					}
 				}
 			}
-			else if (Delta.Z <= 0.0f && CMC && CMC->GetMovementBase() != FloorMesh && CMC->Velocity.Z <= 5.0f)
+			else if (Delta.Z <= 0.0f && CMC && CMC->GetMovementBaseObject() != FloorMesh.Get() && CMC->Velocity.Z <= 5.0f)
 			{
 				Player->SetActorLocation(Player->GetActorLocation() + Delta, false, nullptr, ETeleportType::TeleportPhysics);
 			}

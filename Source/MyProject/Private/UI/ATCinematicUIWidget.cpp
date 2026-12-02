@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "UI/ATCinematicUIWidget.h"
+#include "Brushes/SlateColorBrush.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Characters/ATPlayerBase.h"
 #include "Core/ATGameState.h"
 #include "Core/ATPlayerController.h"
@@ -48,28 +50,30 @@ static FSlateFontInfo MakeATFont(const FName& Typeface, float Size, int32 Letter
 
 UATCinematicUIWidget::UATCinematicUIWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
-	, ObsidianCardBrush(ATCinematicPalette::ObsidianGlass, 3.0f, ATCinematicPalette::BrassMuted, 1.0f)
-	, SubtitlePanelBrush(ATCinematicPalette::ObsidianSubtitle, 2.0f, ATCinematicPalette::BrassMuted, 1.0f)
-	, KeycapBadgeBrush(FLinearColor(0.045f, 0.052f, 0.068f, 0.92f), 3.0f, ATCinematicPalette::BrassGold, 1.2f)
-	, LeatherCoverBrush(ATCinematicPalette::LeatherBrown, 6.0f, ATCinematicPalette::BrassGold, 1.5f)
-	, ParchmentPageBrush(ATCinematicPalette::ParchmentBase, 3.0f, FLinearColor(0.55f, 0.44f, 0.28f, 0.55f), 1.0f)
-	, PortraitFrameBrush(FLinearColor(0.015f, 0.018f, 0.025f, 0.95f), 2.0f, ATCinematicPalette::BrassGold, 1.0f)
-	, TensionTrackBrush(FLinearColor(0.05f, 0.05f, 0.06f, 0.85f), 2.0f, ATCinematicPalette::BrassMuted, 1.0f)
-	, TensionFillBrush(ATCinematicPalette::KaelAccent, 1.5f)
-	, EntrySelectedBrush(FLinearColor(0.65f, 0.50f, 0.24f, 0.24f), 2.0f, FLinearColor(0.52f, 0.38f, 0.16f, 0.70f), 1.0f)
-	, BrassHairlineBrush(ATCinematicPalette::BrassGold)
-	, SpeakerAccentBrush(FLinearColor::White)
-	, ReticleDotBrush(FLinearColor(0.95f, 0.93f, 0.88f, 0.72f))
-	, CurtainBrush(FLinearColor::White)
-	, LetterboxBrush(ATCinematicPalette::LetterboxDark)
-	, DimScrimBrush(FLinearColor(0.0f, 0.0f, 0.0f, 0.68f))
-	, PageSpineBrush(FLinearColor(0.24f, 0.17f, 0.10f, 0.55f))
 {
 	InitBrushesAndStyles();
 }
 
 void UATCinematicUIWidget::InitBrushesAndStyles()
 {
+	ObsidianCardBrush = FSlateRoundedBoxBrush(ATCinematicPalette::ObsidianGlass, 3.0f, ATCinematicPalette::BrassMuted, 1.0f);
+	SubtitlePanelBrush = FSlateRoundedBoxBrush(ATCinematicPalette::ObsidianSubtitle, 2.0f, ATCinematicPalette::BrassMuted, 1.0f);
+	KeycapBadgeBrush = FSlateRoundedBoxBrush(FLinearColor(0.045f, 0.052f, 0.068f, 0.92f), 3.0f, ATCinematicPalette::BrassGold, 1.2f);
+	LeatherCoverBrush = FSlateRoundedBoxBrush(ATCinematicPalette::LeatherBrown, 6.0f, ATCinematicPalette::BrassGold, 1.5f);
+	ParchmentPageBrush = FSlateRoundedBoxBrush(ATCinematicPalette::ParchmentBase, 3.0f, FLinearColor(0.55f, 0.44f, 0.28f, 0.55f), 1.0f);
+	PortraitFrameBrush = FSlateRoundedBoxBrush(FLinearColor(0.015f, 0.018f, 0.025f, 0.95f), 2.0f, ATCinematicPalette::BrassGold, 1.0f);
+	TensionTrackBrush = FSlateRoundedBoxBrush(FLinearColor(0.05f, 0.05f, 0.06f, 0.85f), 2.0f, ATCinematicPalette::BrassMuted, 1.0f);
+	TensionFillBrush = FSlateRoundedBoxBrush(ATCinematicPalette::KaelAccent, 1.5f);
+	EntrySelectedBrush = FSlateRoundedBoxBrush(FLinearColor(0.65f, 0.50f, 0.24f, 0.24f), 2.0f, FLinearColor(0.52f, 0.38f, 0.16f, 0.70f), 1.0f);
+
+	BrassHairlineBrush = FSlateColorBrush(ATCinematicPalette::BrassGold);
+	SpeakerAccentBrush = FSlateColorBrush(FLinearColor::White);
+	ReticleDotBrush = FSlateColorBrush(FLinearColor(0.95f, 0.93f, 0.88f, 0.72f));
+	CurtainBrush = FSlateColorBrush(FLinearColor::White);
+	LetterboxBrush = FSlateColorBrush(ATCinematicPalette::LetterboxDark);
+	DimScrimBrush = FSlateColorBrush(FLinearColor(0.0f, 0.0f, 0.0f, 0.68f));
+	PageSpineBrush = FSlateColorBrush(FLinearColor(0.24f, 0.17f, 0.10f, 0.55f));
+
 	EirenPortraitTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Textures/T_Portrait_Eiren.T_Portrait_Eiren"));
 	KaelPortraitTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Textures/T_Portrait_Kael.T_Portrait_Kael"));
 
