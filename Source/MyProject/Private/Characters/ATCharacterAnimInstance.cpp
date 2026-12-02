@@ -139,12 +139,12 @@ bool FATCharacterAnimInstanceProxy::Evaluate(FPoseContext& Output)
 {
 	Output.ResetToRefPose();
 
-	const FBoneContainer& RequiredBones = Output.Pose.GetBoneContainer();
-	auto FindBone = [&RequiredBones](const FName& BoneName) -> FCompactPoseBoneIndex
+	const FBoneContainer& BoneContainer = Output.Pose.GetBoneContainer();
+	auto FindBone = [&BoneContainer](const FName& BoneName) -> FCompactPoseBoneIndex
 	{
-		const int32 MeshIdx = RequiredBones.GetPoseBoneIndexForBoneName(BoneName);
+		const int32 MeshIdx = BoneContainer.GetPoseBoneIndexForBoneName(BoneName);
 		return (MeshIdx != INDEX_NONE)
-			? RequiredBones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIdx))
+			? BoneContainer.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIdx))
 			: FCompactPoseBoneIndex(INDEX_NONE);
 	};
 
