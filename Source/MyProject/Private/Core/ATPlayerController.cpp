@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Core/ATPlayerController.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Core/ATGameMode.h"
 #include "Core/ATGameState.h"
 #include "Characters/ATPlayerBase.h"
@@ -15,6 +16,8 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "MyProject.h"
+#include "TimerManager.h"
+#include "UI/ATCinematicUIWidget.h"
 
 AATPlayerController::AATPlayerController()
 {
@@ -47,12 +50,62 @@ void AATPlayerController::BeginPlay()
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 	BindActivePawnComponents(GetPawn());
+
+	if (UWorld* World = GetWorld())
+	{
+		InitUITimerHandle = World->GetTimerManager().SetTimerForNextTick(this, &AATPlayerController::InitializeCinematicUI);
+	}
 }
 
 void AATPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(InitUITimerHandle);
+	}
+	if (CinematicUIWidget)
+	{
+		CinematicUIWidget->RemoveFromParent();
+		CinematicUIWidget = nullptr;
+	}
 	UnbindActivePawnComponents();
 	Super::EndPlay(EndPlayReason);
+}
+
+void AATPlayerController::InitializeCinematicUI()
+{
+	if (!IsLocalController() || CinematicUIWidget)
+	{
+		return;
+	}
+
+	TArray<UUserWidget*> LegacyWidgets;
+	UWidgetBlueprintLibrary::GetAllWidgetsOfClass(this, LegacyWidgets, UUserWidget::StaticClass(), true);
+	for (UUserWidget* Widget : LegacyWidgets)
+	{
+		if (!Widget || Widget->GetOwningPlayer() != this || Widget == CinematicUIWidget)
+		{
+			continue;
+		}
+
+		const FString ClassName = GetNameSafe(Widget->GetClass());
+		if (ClassName.Contains(TEXT("WBP_HUD")) ||
+			ClassName.Contains(TEXT("WBP_DialogueSubtitle")) ||
+			ClassName.Contains(TEXT("WBP_Notebook")) ||
+			ClassName.Contains(TEXT("WBP_ChapterEnd")))
+		{
+			Widget->SetVisibility(ESlateVisibility::Collapsed);
+			Widget->RemoveFromParent();
+		}
+	}
+
+	CinematicUIWidget = CreateWidget<UATCinematicUIWidget>(this, UATCinematicUIWidget::StaticClass());
+	if (CinematicUIWidget)
+	{
+		CinematicUIWidget->InitializeForController(this);
+		CinematicUIWidget->AddToPlayerScreen(100);
+		RefreshActivePawnUI();
+	}
 }
 
 void AATPlayerController::OnPossess(APawn* InPawn)
@@ -237,6 +290,9 @@ void AATPlayerController::SetupInputComponent()
 	}
 
 	InputComponent->BindKey(EKeys::F, IE_Pressed, this, &AATPlayerController::OnLanternTogglePressed);
+	InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AATPlayerController::OnChapterContinuePressed);
+	InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AATPlayerController::OnRetryDecisionPressed);
+	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed);
 
 #if !UE_BUILD_SHIPPING
 	if (EnhancedInput && DebugSwitchRoleAction)
@@ -300,6 +356,34 @@ void AATPlayerController::OnNotebookPressed()
 	}
 
 	OnNotebookToggleRequested.Broadcast();
+	if (CinematicUIWidget)
+	{
+		CinematicUIWidget->ToggleNotebook();
+	}
+}
+
+void AATPlayerController::OnChapterContinuePressed()
+{
+	if (CinematicUIWidget && CinematicUIWidget->IsChapterEndVisible())
+	{
+		RequestTravelToNextChapter();
+	}
+}
+
+void AATPlayerController::OnRetryDecisionPressed()
+{
+	if (CinematicUIWidget && CinematicUIWidget->IsBadEndingVisible())
+	{
+		RequestRetryCh05Decision();
+	}
+}
+
+void AATPlayerController::OnCloseOverlayPressed()
+{
+	if (CinematicUIWidget && CinematicUIWidget->IsNotebookOpen())
+	{
+		CinematicUIWidget->CloseNotebook();
+	}
 }
 
 void AATPlayerController::OnLanternTogglePressed()

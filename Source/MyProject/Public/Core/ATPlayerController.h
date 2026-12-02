@@ -9,6 +9,7 @@
 
 class AActor;
 class AATPlayerBase;
+class UATCinematicUIWidget;
 class UATNotebookComponent;
 class UInputAction;
 class UInputMappingContext;
@@ -77,7 +78,11 @@ protected:
 	void OnNotebookPressed();
 	void OnLanternTogglePressed();
 	void OnDebugSwitchRolePressed();
+	void OnChapterContinuePressed();
+	void OnRetryDecisionPressed();
+	void OnCloseOverlayPressed();
 
+	void InitializeCinematicUI();
 	void BindActivePawnComponents(APawn* NewPawn);
 	void UnbindActivePawnComponents();
 
@@ -129,4 +134,8 @@ protected:
 private:
 	bool bInputContextsInitialized = false;
 	TWeakObjectPtr<AATPlayerBase> BoundPawn;
+	FTimerHandle InitUITimerHandle;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UATCinematicUIWidget> CinematicUIWidget;
 };
