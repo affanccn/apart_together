@@ -9,6 +9,7 @@
 
 class UCameraComponent;
 class UInputAction;
+class UPointLightComponent;
 class USoundBase;
 class USpotLightComponent;
 class UATInteractionComponent;
@@ -28,6 +29,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void PossessedBy(AController* NewController) override;
+	virtual void OnRep_Controller() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void Jump() override;
@@ -86,7 +88,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Role")
 	bool CanOperateMechanicalPanels() const { return bCanOperateMechanicalPanels; }
 
+	void TriggerLocalInteractKick();
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayInteractGesture();
+
+	float GetInteractGestureAlpha() const;
+
 protected:
+	void UpdatePartnerPresenceVisuals();
 	UFUNCTION()
 	void OnRep_IsHangingOnLedge();
 
@@ -114,6 +124,12 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
 	TObjectPtr<USpotLightComponent> LanternLight;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
+	TObjectPtr<UPointLightComponent> PartnerPresenceLight;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
+	TObjectPtr<UPointLightComponent> WalkieBeaconLight;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
 	TObjectPtr<UATInteractionComponent> InteractionComponent;
@@ -181,5 +197,7 @@ private:
 	double LastSteamPulseLocalTime = -10.0;
 	float HeadBobPhase = 0.0f;
 	float FootstepTimer = 0.1f;
+	float InteractKickAlpha = 0.0f;
+	double LastInteractGestureWorldTime = -10.0;
 	bool bLanternAudioInitialized = false;
 };

@@ -62,12 +62,17 @@ void UATCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	SpeedAlpha = FMath::FInterpTo(SpeedAlpha, TargetSpeedAlpha, ClampedDt, 10.0f);
 
 	float TargetForwardSign = SmoothedForwardSign;
+	float TargetStrafeAlpha = 0.0f;
 	if (GroundSpeed > 15.0f)
 	{
-		const float DotFwd = FVector::DotProduct(HorizontalVel.GetSafeNormal(), OwnerPlayer->GetActorForwardVector());
+		const FVector MoveDir = HorizontalVel.GetSafeNormal();
+		const float DotFwd = FVector::DotProduct(MoveDir, OwnerPlayer->GetActorForwardVector());
+		const float DotRight = FVector::DotProduct(MoveDir, OwnerPlayer->GetActorRightVector());
 		TargetForwardSign = (DotFwd < -0.25f) ? -1.0f : 1.0f;
+		TargetStrafeAlpha = FMath::Clamp(DotRight * TargetSpeedAlpha, -1.0f, 1.0f);
 	}
 	SmoothedForwardSign = FMath::FInterpTo(SmoothedForwardSign, TargetForwardSign, ClampedDt, 12.0f);
+	SmoothedStrafeAlpha = FMath::FInterpTo(SmoothedStrafeAlpha, TargetStrafeAlpha, ClampedDt, 10.0f);
 
 	bIsFalling = CMC ? CMC->IsFalling() : false;
 	SmoothedAirAlpha = FMath::FInterpTo(SmoothedAirAlpha, bIsFalling ? 1.0f : 0.0f, ClampedDt, 12.0f);
@@ -78,6 +83,20 @@ void UATCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 
 	bIsHangingOnLedge = OwnerPlayer->IsHangingOnLedge();
 	SmoothedLedgeAlpha = FMath::FInterpTo(SmoothedLedgeAlpha, bIsHangingOnLedge ? 1.0f : 0.0f, ClampedDt, 10.0f);
+
+	SmoothedLanternAlpha = FMath::FInterpTo(SmoothedLanternAlpha, OwnerPlayer->IsLanternEnabled() ? 1.0f : 0.0f, ClampedDt, 9.0f);
+	SmoothedInteractAlpha = FMath::FInterpTo(SmoothedInteractAlpha, OwnerPlayer->GetInteractGestureAlpha(), ClampedDt, 16.0f);
+
+	const float CurrentActorYaw = OwnerPlayer->GetActorRotation().Yaw;
+	float TargetHeadYawLead = 0.0f;
+	if (bHasPrevActorYaw && ClampedDt > KINDA_SMALL_NUMBER)
+	{
+		const float YawRateDeg = FRotator::NormalizeAxis(CurrentActorYaw - PrevActorYaw) / ClampedDt;
+		TargetHeadYawLead = FMath::Clamp(YawRateDeg * 0.08f, -18.0f, 18.0f);
+	}
+	PrevActorYaw = CurrentActorYaw;
+	bHasPrevActorYaw = true;
+	SmoothedHeadYawLeadDeg = FMath::FInterpTo(SmoothedHeadYawLeadDeg, TargetHeadYawLead, ClampedDt, 8.0f);
 
 	const FRotator DeltaAim = (OwnerPlayer->GetBaseAimRotation() - OwnerPlayer->GetActorRotation()).GetNormalized();
 	const float TargetPitch = FMath::Clamp(DeltaAim.Pitch, -40.0f, 40.0f);
@@ -102,6 +121,10 @@ void UATCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Proxy.WalkieAlpha = SmoothedWalkieAlpha;
 	Proxy.LedgeAlpha = SmoothedLedgeAlpha;
 	Proxy.AimPitchDeg = AimPitchDeg;
+	Proxy.StrafeAlpha = SmoothedStrafeAlpha;
+	Proxy.LanternAlpha = SmoothedLanternAlpha;
+	Proxy.InteractAlpha = SmoothedInteractAlpha;
+	Proxy.HeadYawLeadDeg = SmoothedHeadYawLeadDeg;
 }
 
 void FATCharacterAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
@@ -242,51 +265,77 @@ bool FATCharacterAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	const float IdleWeight = 1.0f - SpeedAlpha;
 	const float BreathWave = FMath::Sin(IdleTime * 1.85f);
 	const float SwayWave = FMath::Sin(IdleTime * 0.72f);
+	const float EffectiveLantern = LanternAlpha * (1.0f - LedgeAlpha);
+	const float EffectiveInteract = InteractAlpha * (1.0f - LedgeAlpha) * (1.0f - WalkieAlpha * 0.65f);
 
-	// 1. Hips: subtle idle weight shift + walk vertical bob + airborne tuck
+	// 1. Hips: subtle idle weight shift + walk vertical bob + strafe banking + airborne tuck
 	const FVector HipsShift =
-		RightAxis * (SwayWave * 1.1f * IdleWeight) +
+		RightAxis * (SwayWave * 1.1f * IdleWeight + StrafeAlpha * 1.8f) +
 		UpAxis * (FMath::Abs(SinPhase) * 2.8f * SpeedAlpha - 4.0f * AirAlpha);
-	const FQuat HipsYaw = MakeRotToward(ForwardAxis, RightAxis, SinPhase * 3.5f * SpeedAlpha + SwayWave * 1.5f * IdleWeight);
+	const FQuat HipsYaw =
+		MakeRotToward(ForwardAxis, RightAxis, SinPhase * 3.5f * SpeedAlpha + SwayWave * 1.5f * IdleWeight) *
+		MakeRotToward(UpAxis, RightAxis, StrafeAlpha * 2.2f);
 	ApplyCSDelta(HipsIdx, HipsYaw, HipsShift);
 	RefreshCS();
 
-	// 2. Spine chain: breathing, forward locomotion lean, and counter-rotation
-	const float SpineLeanDeg = (1.6f * BreathWave * IdleWeight) + (5.5f * SpeedAlpha) + (3.0f * AirAlpha) - (6.0f * LedgeAlpha);
+	// 2. Spine chain: breathing, forward locomotion lean, interact reach lean, strafe roll, and counter-rotation
+	const float SpineLeanDeg =
+		(1.8f * BreathWave * IdleWeight) +
+		(5.5f * SpeedAlpha) +
+		(3.0f * AirAlpha) -
+		(6.0f * LedgeAlpha) +
+		(7.0f * EffectiveInteract);
 	const float SpineCounterYawDeg = -SinPhase * 5.0f * SpeedAlpha + SwayWave * 1.2f * IdleWeight;
+	const float SpineBankDeg = StrafeAlpha * 2.3f;
 
-	ApplyCSDelta(SpineIdx, MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.35f) * MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.35f));
+	ApplyCSDelta(SpineIdx,
+		MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.35f) *
+		MakeRotToward(UpAxis, RightAxis, SpineBankDeg * 0.40f) *
+		MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.35f));
 	RefreshCS();
-	ApplyCSDelta(Spine1Idx, MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.35f) * MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.35f));
+	ApplyCSDelta(Spine1Idx,
+		MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.35f) *
+		MakeRotToward(UpAxis, RightAxis, SpineBankDeg * 0.60f) *
+		MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.35f));
 	RefreshCS();
-	ApplyCSDelta(Spine2Idx, MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.30f) * MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.30f));
-	RefreshCS();
-
-	// 3. Neck & Head: follow player aim pitch + subtle alive idle look
-	const float HeadYawSway = FMath::Sin(IdleTime * 0.53f) * 2.2f * IdleWeight;
-	ApplyCSDelta(NeckIdx, MakeRotToward(ForwardAxis, UpAxis, AimPitchDeg * 0.38f));
-	RefreshCS();
-	ApplyCSDelta(HeadIdx, MakeRotToward(ForwardAxis, UpAxis, AimPitchDeg * 0.62f) * MakeRotToward(ForwardAxis, RightAxis, HeadYawSway));
-	RefreshCS();
-
-	// 4. Shoulders: subtle relaxed downward settle
-	ApplyCSDelta(LeftShoulderIdx, MakeRotToward(-RightAxis, -UpAxis, 5.0f - 10.0f * LedgeAlpha));
-	ApplyCSDelta(RightShoulderIdx, MakeRotToward(RightAxis, -UpAxis, 5.0f - 10.0f * LedgeAlpha));
+	ApplyCSDelta(Spine2Idx,
+		MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.30f) *
+		MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.30f));
 	RefreshCS();
 
-	// 5. Upper Arms: bring out of Mixamo T-pose into natural relaxed stance, swing on walk, raise for walkie or ledge
-	const float LeftArmSwingDeg = SinPhase * 22.0f * SpeedAlpha;
+	// 3. Neck & Head: follow player aim pitch + turn yaw lead + alive idle look + walkie collar-mic tilt
+	const float HeadYawSway = FMath::Sin(IdleTime * 0.53f) * 2.4f * IdleWeight + HeadYawLeadDeg;
+	const float WalkieHeadDipDeg = -5.0f * WalkieAlpha;
+	const float WalkieHeadTiltDeg = 7.5f * WalkieAlpha;
+	ApplyCSDelta(NeckIdx, MakeRotToward(ForwardAxis, UpAxis, (AimPitchDeg + WalkieHeadDipDeg) * 0.38f));
+	RefreshCS();
+	ApplyCSDelta(HeadIdx,
+		MakeRotToward(ForwardAxis, UpAxis, (AimPitchDeg + WalkieHeadDipDeg) * 0.62f) *
+		MakeRotToward(UpAxis, RightAxis, WalkieHeadTiltDeg) *
+		MakeRotToward(ForwardAxis, RightAxis, HeadYawSway));
+	RefreshCS();
+
+	// 4. Shoulders: subtle relaxed downward settle + gentle breathing lift
+	const float ShoulderSettleDeg = 5.0f - (1.4f * BreathWave * IdleWeight) - 10.0f * LedgeAlpha;
+	ApplyCSDelta(LeftShoulderIdx, MakeRotToward(-RightAxis, -UpAxis, ShoulderSettleDeg - 5.0f * EffectiveLantern));
+	ApplyCSDelta(RightShoulderIdx, MakeRotToward(RightAxis, -UpAxis, ShoulderSettleDeg - 4.0f * WalkieAlpha - 4.0f * EffectiveInteract));
+	RefreshCS();
+
+	// 5. Upper Arms: natural stance, walk swing, left-arm lantern carry, right-arm walkie or interact reach
+	const float LeftArmSwingDeg = SinPhase * 22.0f * SpeedAlpha * (1.0f - EffectiveLantern * 0.70f);
 	const float RightArmSwingDeg = -SinPhase * 22.0f * SpeedAlpha;
 
-	const float LeftLowerDeg = 71.0f - 18.0f * AirAlpha - 155.0f * LedgeAlpha;
+	const float LeftLowerDeg = 71.0f - 18.0f * AirAlpha - 155.0f * LedgeAlpha - 16.0f * EffectiveLantern;
+	const float LeftForwardDeg = FMath::Lerp(6.0f + LeftArmSwingDeg, 48.0f, EffectiveLantern);
 	const FQuat LeftArmRot =
-		MakeRotToward(-UpAxis, ForwardAxis, 6.0f + LeftArmSwingDeg) *
+		MakeRotToward(-UpAxis, ForwardAxis, LeftForwardDeg) *
 		MakeRotToward(-RightAxis, -UpAxis, LeftLowerDeg);
 	ApplyCSDelta(LeftArmIdx, LeftArmRot);
 
-	const float RightLowerDeg = (71.0f - 18.0f * AirAlpha - 155.0f * LedgeAlpha) * (1.0f - 0.12f * WalkieAlpha);
-	const float RightForwardDeg = FMath::Lerp(6.0f + RightArmSwingDeg, 54.0f, WalkieAlpha);
-	const float RightInwardDeg = 16.0f * WalkieAlpha;
+	const float RightLowerDeg = (71.0f - 18.0f * AirAlpha - 155.0f * LedgeAlpha) * (1.0f - 0.14f * WalkieAlpha) - 28.0f * EffectiveInteract;
+	const float RightBaseFwdDeg = 6.0f + RightArmSwingDeg + (52.0f * EffectiveInteract);
+	const float RightForwardDeg = FMath::Lerp(RightBaseFwdDeg, 62.0f, WalkieAlpha);
+	const float RightInwardDeg = 22.0f * WalkieAlpha + 8.0f * EffectiveInteract;
 	const FQuat RightArmRot =
 		MakeRotToward(ForwardAxis, -RightAxis, RightInwardDeg) *
 		MakeRotToward(-UpAxis, ForwardAxis, RightForwardDeg) *
@@ -294,29 +343,35 @@ bool FATCharacterAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	ApplyCSDelta(RightArmIdx, RightArmRot);
 	RefreshCS();
 
-	// 6. Forearms: read actual post-upper-arm bone direction so elbow bend is always anatomically forward/upward
+	// 6. Forearms: read actual post-upper-arm bone direction so elbow bend is anatomically clean
 	if (LeftForeArmIdx.IsValid() && LeftHandIdx.IsValid())
 	{
 		const FVector LeftForeDir = (GetCSLoc(LeftHandIdx) - GetCSLoc(LeftForeArmIdx)).GetSafeNormal();
-		const float LeftElbowDeg = 15.0f + 18.0f * FMath::Max(0.0f, SinPhase) * SpeedAlpha + 12.0f * AirAlpha + 20.0f * LedgeAlpha;
+		const float BaseLeftElbowDeg = 15.0f + 18.0f * FMath::Max(0.0f, SinPhase) * SpeedAlpha + 12.0f * AirAlpha + 20.0f * LedgeAlpha;
+		const float LeftElbowDeg = FMath::Lerp(BaseLeftElbowDeg, 58.0f, EffectiveLantern);
 		ApplyCSDelta(LeftForeArmIdx, MakeRotToward(LeftForeDir, ForwardAxis, LeftElbowDeg));
 	}
 
 	if (RightForeArmIdx.IsValid() && RightHandIdx.IsValid())
 	{
 		const FVector RightForeDir = (GetCSLoc(RightHandIdx) - GetCSLoc(RightForeArmIdx)).GetSafeNormal();
-		const float BaseElbowDeg = 15.0f + 18.0f * FMath::Max(0.0f, -SinPhase) * SpeedAlpha + 12.0f * AirAlpha + 20.0f * LedgeAlpha;
-		const float RightElbowDeg = FMath::Lerp(BaseElbowDeg, 88.0f, WalkieAlpha);
-		const FQuat TuckIn = MakeRotToward(ForwardAxis, -RightAxis, 14.0f * WalkieAlpha);
+		const float BaseElbowDeg = 15.0f + 18.0f * FMath::Max(0.0f, -SinPhase) * SpeedAlpha + 12.0f * AirAlpha + 20.0f * LedgeAlpha - 10.0f * EffectiveInteract;
+		const float RightElbowDeg = FMath::Lerp(FMath::Max(6.0f, BaseElbowDeg), 96.0f, WalkieAlpha);
+		const FQuat TuckIn = MakeRotToward(ForwardAxis, -RightAxis, 16.0f * WalkieAlpha);
 		ApplyCSDelta(RightForeArmIdx, TuckIn * MakeRotToward(RightForeDir, ForwardAxis, RightElbowDeg));
 	}
 	RefreshCS();
 
-	// 7. Upper Legs: grounded stance + walk stride + jump/ledge tuck
+	// 7. Upper Legs: grounded stance + walk stride + lateral strafe spread + jump/ledge tuck
 	const float LeftHipDeg = -SinPhase * 28.0f * SpeedAlpha + 20.0f * AirAlpha + 22.0f * LedgeAlpha;
 	const float RightHipDeg = SinPhase * 28.0f * SpeedAlpha + 10.0f * AirAlpha + 16.0f * LedgeAlpha;
-	ApplyCSDelta(LeftUpLegIdx, MakeRotToward(-UpAxis, ForwardAxis, LeftHipDeg));
-	ApplyCSDelta(RightUpLegIdx, MakeRotToward(-UpAxis, ForwardAxis, RightHipDeg));
+	const float StrafeLegSpreadDeg = StrafeAlpha * 7.5f;
+	ApplyCSDelta(LeftUpLegIdx,
+		MakeRotToward(-UpAxis, ForwardAxis, LeftHipDeg) *
+		MakeRotToward(-UpAxis, -RightAxis, FMath::Max(0.0f, -StrafeLegSpreadDeg) + 1.5f));
+	ApplyCSDelta(RightUpLegIdx,
+		MakeRotToward(-UpAxis, ForwardAxis, RightHipDeg) *
+		MakeRotToward(-UpAxis, RightAxis, FMath::Max(0.0f, StrafeLegSpreadDeg) + 1.5f));
 	RefreshCS();
 
 	// 8. Lower Legs (Knees): always bend backward relative to actual shin direction

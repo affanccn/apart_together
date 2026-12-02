@@ -105,6 +105,10 @@ void UATInteractionComponent::TryInteract()
 				0.28f * AATPlayerController::GetGlobalMasterVolume(),
 				1.05f);
 		}
+		if (AATPlayerBase* ATPlayer = Cast<AATPlayerBase>(OwnerPawn))
+		{
+			ATPlayer->TriggerLocalInteractKick();
+		}
 		Server_RequestInteract(TargetActor);
 	}
 }
@@ -156,4 +160,8 @@ void UATInteractionComponent::Server_RequestInteract_Implementation(AActor* Targ
 	}
 
 	IATInteractableInterface::Execute_Interact(TargetActor, OwnerPawn);
+	if (AATPlayerBase* ATPlayer = Cast<AATPlayerBase>(OwnerPawn))
+	{
+		ATPlayer->Multicast_PlayInteractGesture();
+	}
 }

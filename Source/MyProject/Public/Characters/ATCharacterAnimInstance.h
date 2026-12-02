@@ -32,6 +32,10 @@ public:
 	float WalkieAlpha = 0.0f;
 	float LedgeAlpha = 0.0f;
 	float AimPitchDeg = 0.0f;
+	float StrafeAlpha = 0.0f;
+	float LanternAlpha = 0.0f;
+	float InteractAlpha = 0.0f;
+	float HeadYawLeadDeg = 0.0f;
 };
 
 /**
@@ -77,6 +81,12 @@ private:
 	float SmoothedAirAlpha = 0.0f;
 	float SmoothedWalkieAlpha = 0.0f;
 	float SmoothedLedgeAlpha = 0.0f;
+	float SmoothedStrafeAlpha = 0.0f;
+	float SmoothedLanternAlpha = 0.0f;
+	float SmoothedInteractAlpha = 0.0f;
+	float SmoothedHeadYawLeadDeg = 0.0f;
+	float PrevActorYaw = 0.0f;
+	bool bHasPrevActorYaw = false;
 	float AccumulatedIdleTime = 0.0f;
 	float WalkCyclePhase = 0.0f;
 };

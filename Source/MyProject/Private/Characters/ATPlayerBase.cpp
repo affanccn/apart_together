@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Characters/ATCharacterAnimInstance.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Core/ATGameState.h"
@@ -49,6 +50,30 @@ AATPlayerBase::AATPlayerBase() {
   LanternLight->bUseInverseSquaredFalloff = false;
   LanternLight->LightFalloffExponent = 2.0f;
   LanternLight->SetVisibility(false);
+
+  PartnerPresenceLight =
+      CreateDefaultSubobject<UPointLightComponent>(TEXT("PartnerPresenceLight"));
+  PartnerPresenceLight->SetupAttachment(GetCapsuleComponent());
+  PartnerPresenceLight->SetRelativeLocation(FVector(0.0f, 0.0f, 30.0f));
+  PartnerPresenceLight->Intensity = 3.2f;
+  PartnerPresenceLight->AttenuationRadius = 260.0f;
+  PartnerPresenceLight->bUseInverseSquaredFalloff = false;
+  PartnerPresenceLight->LightFalloffExponent = 2.0f;
+  PartnerPresenceLight->CastShadows = false;
+  PartnerPresenceLight->bAffectsWorld = true;
+  PartnerPresenceLight->SetVisibility(false);
+
+  WalkieBeaconLight =
+      CreateDefaultSubobject<UPointLightComponent>(TEXT("WalkieBeaconLight"));
+  WalkieBeaconLight->SetupAttachment(GetCapsuleComponent());
+  WalkieBeaconLight->SetRelativeLocation(FVector(22.0f, 16.0f, 48.0f));
+  WalkieBeaconLight->Intensity = 0.0f;
+  WalkieBeaconLight->AttenuationRadius = 110.0f;
+  WalkieBeaconLight->bUseInverseSquaredFalloff = false;
+  WalkieBeaconLight->LightFalloffExponent = 2.0f;
+  WalkieBeaconLight->CastShadows = false;
+  WalkieBeaconLight->LightColor = FColor(120, 255, 175, 255);
+  WalkieBeaconLight->SetVisibility(false);
 
   // Third-person representation visible to the partner through glass and
   // multi-floor views
@@ -150,7 +175,8 @@ void AATPlayerBase::BeginPlay() {
 
   OnRep_LanternEnabled();
   bLanternAudioInitialized = true;
-  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
+  UpdatePartnerPresenceVisuals();
+  SetActorTickEnabled(true);
 }
 
 void AATPlayerBase::EndPlay(const EEndPlayReason::Type EndPlayReason) {
@@ -180,7 +206,51 @@ void AATPlayerBase::PossessedBy(AController *NewController) {
   if (NotebookComponent) {
     NotebookComponent->SyncFromPlayerStateAuthority();
   }
-  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
+  UpdatePartnerPresenceVisuals();
+  SetActorTickEnabled(true);
+}
+
+void AATPlayerBase::OnRep_Controller() {
+  Super::OnRep_Controller();
+  UpdatePartnerPresenceVisuals();
+}
+
+void AATPlayerBase::UpdatePartnerPresenceVisuals() {
+  const bool bShowRemotePresence = !IsLocallyControlled();
+  if (PartnerPresenceLight) {
+    const FColor RoleColor = (GetPlayerRole() == EATPlayerRole::Kael)
+                                 ? FColor(140, 210, 255, 255)
+                                 : FColor(255, 200, 128, 255);
+    PartnerPresenceLight->SetLightColor(RoleColor);
+    PartnerPresenceLight->SetIntensity(bLanternEnabled ? 5.5f : 3.2f);
+    PartnerPresenceLight->SetVisibility(bShowRemotePresence);
+  }
+}
+
+void AATPlayerBase::TriggerLocalInteractKick() {
+  if (IsLocallyControlled()) {
+    InteractKickAlpha = 1.0f;
+  }
+}
+
+void AATPlayerBase::Multicast_PlayInteractGesture_Implementation() {
+  if (const UWorld *World = GetWorld()) {
+    LastInteractGestureWorldTime = World->GetTimeSeconds();
+  }
+}
+
+float AATPlayerBase::GetInteractGestureAlpha() const {
+  const UWorld *World = GetWorld();
+  if (!World || LastInteractGestureWorldTime < 0.0) {
+    return 0.0f;
+  }
+
+  const double Elapsed = World->GetTimeSeconds() - LastInteractGestureWorldTime;
+  if (Elapsed < 0.0 || Elapsed > 0.45) {
+    return 0.0f;
+  }
+
+  return FMath::Sin(UE_PI * static_cast<float>(Elapsed / 0.45));
 }
 
 void AATPlayerBase::Jump() {
@@ -301,7 +371,8 @@ void AATPlayerBase::SetLanternEnabledAuthority(bool bEnable) {
   bLanternEnabled = bEnable;
   OnRep_LanternEnabled();
   bLanternAudioInitialized = true;
-  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
+  UpdatePartnerPresenceVisuals();
+  SetActorTickEnabled(true);
 }
 
 void AATPlayerBase::ToggleLantern() {
@@ -320,6 +391,7 @@ void AATPlayerBase::OnRep_LanternEnabled() {
   if (LanternLight) {
     LanternLight->SetVisibility(bLanternEnabled);
   }
+  UpdatePartnerPresenceVisuals();
 
   if (bLanternAudioInitialized && IsLocallyControlled()) {
     if (USoundBase *ClickSfx = LoadObject<USoundBase>(
@@ -364,6 +436,18 @@ void AATPlayerBase::OnRep_InSteamTrap() {
 
 void AATPlayerBase::Tick(float DeltaTime) {
   Super::Tick(DeltaTime);
+
+  const bool bTransmitting =
+      WalkieTalkieComponent && WalkieTalkieComponent->IsTransmitting();
+  if (WalkieBeaconLight) {
+    const bool bShowBeacon = bTransmitting && !IsLocallyControlled();
+    WalkieBeaconLight->SetVisibility(bShowBeacon);
+    if (bShowBeacon) {
+      const double NowSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+      WalkieBeaconLight->SetIntensity(
+          3.5f + 1.5f * static_cast<float>(FMath::Sin(NowSec * 14.0)));
+    }
+  }
 
   if (bIsHangingOnLedge && IsLocallyControlled() && FirstPersonCamera) {
     const float Remaining = GetLedgeRemainingRatio();
@@ -420,6 +504,7 @@ void AATPlayerBase::Tick(float DeltaTime) {
                                     FMath::Lerp(0.40f, 1.0f, Fatigue));
     }
   } else if (IsLocallyControlled() && FirstPersonCamera) {
+    InteractKickAlpha = FMath::FInterpTo(InteractKickAlpha, 0.0f, DeltaTime, 12.0f);
     const UCharacterMovementComponent *CMC = GetCharacterMovement();
     const FVector Vel = GetVelocity();
     const float HorizSpeed = FVector(Vel.X, Vel.Y, 0.0f).Size();
@@ -435,8 +520,10 @@ void AATPlayerBase::Tick(float DeltaTime) {
       const float BobY = FMath::Cos(HeadBobPhase * 0.5f) * 1.0f * SpeedRatio;
       const float BobRoll = FMath::Sin(HeadBobPhase * 0.5f) * 0.30f * SpeedRatio;
 
-      FirstPersonCamera->SetRelativeLocation(FVector(0.0f, BobY, 64.0f + BobZ));
-      FirstPersonCamera->SetRelativeRotation(FRotator(0.0f, 0.0f, BobRoll));
+      FirstPersonCamera->SetRelativeLocation(
+          FVector(InteractKickAlpha * 1.8f, BobY, 64.0f + BobZ));
+      FirstPersonCamera->SetRelativeRotation(
+          FRotator(-1.3f * InteractKickAlpha, 0.0f, BobRoll));
 
       FootstepTimer -= DeltaTime;
       if (FootstepTimer <= 0.0f) {
@@ -452,13 +539,14 @@ void AATPlayerBase::Tick(float DeltaTime) {
     } else {
       FootstepTimer = 0.08f;
       const FVector CurLoc = FirstPersonCamera->GetRelativeLocation();
-      const FVector TargetLoc(0.0f, 0.0f, 64.0f);
-      if (!CurLoc.Equals(TargetLoc, 0.05f)) {
+      const FVector TargetLoc(InteractKickAlpha * 1.8f, 0.0f, 64.0f);
+      const FRotator TargetRot(-1.3f * InteractKickAlpha, 0.0f, 0.0f);
+      if (!CurLoc.Equals(TargetLoc, 0.05f) ||
+          !FirstPersonCamera->GetRelativeRotation().Equals(TargetRot, 0.05f)) {
         FirstPersonCamera->SetRelativeLocation(
-            FMath::VInterpTo(CurLoc, TargetLoc, DeltaTime, 10.0f));
-        FirstPersonCamera->SetRelativeRotation(
-            FMath::RInterpTo(FirstPersonCamera->GetRelativeRotation(),
-                             FRotator::ZeroRotator, DeltaTime, 10.0f));
+            FMath::VInterpTo(CurLoc, TargetLoc, DeltaTime, 14.0f));
+        FirstPersonCamera->SetRelativeRotation(FMath::RInterpTo(
+            FirstPersonCamera->GetRelativeRotation(), TargetRot, DeltaTime, 14.0f));
       }
     }
   }
