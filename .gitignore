@@ -15,3 +15,17 @@ Saved/
 *.pdb
 *.obj
 *.log
+
+# Third-party Fab / Marketplace asset packs
+Content/Adventures_woman/
+Content/CR/
+Content/Fab/
+Content/Factory_Pack_V1/
+Content/FreeIndustrialPipesSample/
+Content/LowPolyForest/
+Content/Materials_StoneTiles/
+Content/NeonGrid/
+Content/OvergrownFactoryENV/
+Content/VintageRadio/
+Content/__ExternalActors__/OvergrownFactoryENV/
+Content/__ExternalActors__/ThirdPerson/
