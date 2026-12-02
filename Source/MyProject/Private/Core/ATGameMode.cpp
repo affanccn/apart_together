@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerStart.h"
 #include "Levels/Ch02/ATCollapsibleBridge.h"
 #include "Levels/Ch02/ATRescuePlatform.h"
+#include "Levels/Ch02/ATSteamValve.h"
 #include "Levels/Ch03/ATSteamTrapRoom.h"
 #include "MyProject.h"
 
@@ -378,6 +379,17 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 				if (AATRescuePlatform* Platform = *It)
 				{
 					Platform->ResetRescuePlatformAuthority();
+				}
+			}
+
+			for (TActorIterator<AATSteamValve> It(World); It; ++It)
+			{
+				if (AATSteamValve* Valve = *It)
+				{
+					if (Valve->GetValveMode() == EATValveMode::RescueLockControl)
+					{
+						Valve->ResetValveAuthority();
+					}
 				}
 			}
 		}

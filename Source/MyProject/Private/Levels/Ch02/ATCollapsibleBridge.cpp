@@ -114,19 +114,22 @@ void AATCollapsibleBridge::FinishCollapseAuthority()
 		return;
 	}
 
+	AATPlayerBase* Eiren = PendingVictim.Get();
+	const FVector AnchorLoc = LedgeAnchorPoint ? LedgeAnchorPoint->GetComponentLocation() : GetActorLocation();
+	const bool bVictimWithinCollapseZone = Eiren
+		&& FVector::Dist2D(Eiren->GetActorLocation(), GetActorLocation()) <= 450.0f
+		&& Eiren->GetActorLocation().Z >= GetActorLocation().Z - 150.0f;
+
+	if (!bVictimWithinCollapseZone)
+	{
+		ResetBridgeAuthority();
+		return;
+	}
+
 	BridgeState = EATBridgeState::Collapsed;
 	OnRep_BridgeState();
 
-	if (AATPlayerBase* Eiren = PendingVictim.Get())
-	{
-		const FVector AnchorLoc = LedgeAnchorPoint ? LedgeAnchorPoint->GetComponentLocation() : GetActorLocation();
-		const FVector EirenLoc = Eiren->GetActorLocation();
-		const float Dist2D = FVector::Dist2D(EirenLoc, GetActorLocation());
-		if (Dist2D <= 450.0f && EirenLoc.Z >= GetActorLocation().Z - 150.0f)
-		{
-			Eiren->EnterLedgeHangAuthority(AnchorLoc, LedgeStaminaSeconds);
-		}
-	}
+	Eiren->EnterLedgeHangAuthority(AnchorLoc, LedgeStaminaSeconds);
 
 	UWorld* World = GetWorld();
 	if (!World)

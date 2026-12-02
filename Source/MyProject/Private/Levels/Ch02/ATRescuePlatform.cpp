@@ -236,6 +236,10 @@ void AATRescuePlatform::TryCompleteRescueForOverlappingEiren()
 			}
 			if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
 			{
+				GS->SetCheckpointAuthority(
+					FName(TEXT("CP_Ch02_PostRescue")),
+					PlayerCharacter->GetActorLocation() + FVector(0.0f, 0.0f, 15.0f),
+					PlayerCharacter->GetActorRotation());
 				GS->SetChapter2Stage(EATChapter2Stage::RescueComplete);
 				GS->Multicast_BroadcastDialogue(
 					FText::FromString(TEXT("KAEL")),

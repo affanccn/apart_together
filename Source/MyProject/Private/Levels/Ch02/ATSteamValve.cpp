@@ -30,12 +30,25 @@ void AATSteamValve::OnConstruction(const FTransform& Transform)
 void AATSteamValve::BeginPlay()
 {
 	Super::BeginPlay();
+	InitialStepIndex = CurrentStepIndex;
 	RefreshValveVisual(false);
 
 	if (HasAuthority())
 	{
 		ApplyEffectAuthority();
 	}
+}
+
+void AATSteamValve::ResetValveAuthority()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	CurrentStepIndex = InitialStepIndex;
+	RefreshValveVisual(false);
+	ApplyEffectAuthority();
 }
 
 void AATSteamValve::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

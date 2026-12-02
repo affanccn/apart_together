@@ -47,6 +47,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|GearHall")
 	static FText GetLockDirectionLabel(EATLockDirection Direction);
 
+	EATValveMode GetValveMode() const { return ValveMode; }
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|GearHall")
+	void ResetValveAuthority();
+
 protected:
 	UFUNCTION()
 	void OnRep_CurrentStepIndex();
@@ -65,6 +70,8 @@ protected:
 
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentStepIndex, EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|GearHall")
 	int32 CurrentStepIndex = 0;
+
+	int32 InitialStepIndex = 0;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|GearHall")
 	TArray<float> SpeedStepsDegPerSec;
