@@ -1,8 +1,8 @@
 {
 	"FileVersion": 3,
 	"EngineAssociation": "{5BEC432E-4402-7C27-CC3D-EC94B335152F}",
-	"Category": "",
-	"Description": "",
+	"Category": "Puzzle Adventure",
+	"Description": "Two-player asymmetric co-op narrative puzzle adventure set inside Helyrion Castle.",
 	"Modules": [
 		{
 			"Name": "MyProject",
@@ -24,11 +24,17 @@
 		},
 		{
 			"Name": "ModelContextProtocol",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		},
 		{
 			"Name": "AllToolsets",
-			"Enabled": true
+			"Enabled": true,
+			"TargetAllowList": [
+				"Editor"
+			]
 		}
 	]
 }
