@@ -245,19 +245,25 @@ void UATGameInstance::ResolveChapterLoadingMetadata(
 	{
 		OutEyebrow = FText::FromString(TEXT("B \u00d6 L \u00dc M   I V"));
 		OutTitle = FText::FromString(TEXT("A Y I R A N   M A K \u0130 N E"));
-		OutSubtitle = FText::FromString(TEXT("\u201cEnerji hatlar\u0131 tek bir bedene y\u00fcklenemez; fedakarl\u0131k de\u011fil payla\u015f\u0131m gerekir.\u201d"));
+		OutSubtitle = FText::FromString(TEXT("\u201cEnerji hatlar\u0131 tek bir bedene y\u00fcklenemez; fedak\u00e2rl\u0131k de\u011fil payla\u015f\u0131m gerekir.\u201d"));
 	}
 	else if (MapName.Contains(TEXT("Ch03")))
 	{
 		OutEyebrow = FText::FromString(TEXT("B \u00d6 L \u00dc M   I I I"));
 		OutTitle = FText::FromString(TEXT("S E S L E R   L A B \u0130 R E N T \u0130"));
-		OutSubtitle = FText::FromString(TEXT("\u201cKaranl\u0131k koridorlarda yanl\u0131z sesler ve \u015femalar yolunu ayd\u0131nlat\u0131r.\u201d"));
+		OutSubtitle = FText::FromString(TEXT("\u201cKaranl\u0131k koridorlarda yaln\u0131z sesler ve \u015femalar yolunu ayd\u0131nlat\u0131r.\u201d"));
 	}
 	else if (MapName.Contains(TEXT("Ch02")))
 	{
 		OutEyebrow = FText::FromString(TEXT("B \u00d6 L \u00dc M   I I"));
 		OutTitle = FText::FromString(TEXT("D \u0130 \u015e L \u0130   S A L O N U"));
 		OutSubtitle = FText::FromString(TEXT("\u201cPasl\u0131 k\u00f6pr\u00fcler ve buhar vanalar\u0131 yukar\u0131 t\u0131rman\u0131\u015f\u0131 bekliyor.\u201d"));
+	}
+	else if (MapName.Contains(TEXT("Transition")))
+	{
+		OutEyebrow = FText::FromString(TEXT("H E L Y R I O N   K A L E S \u0130"));
+		OutTitle = FText::FromString(TEXT("S O N R A K \u0130   B \u00d6 L \u00dc M E   G E \u00c7 \u0130 L \u0130 Y O R"));
+		OutSubtitle = FText::FromString(TEXT("\u201cBa\u011flant\u0131 korunuyor; yeni oda haz\u0131rlan\u0131yor\u2026\u201d"));
 	}
 	else
 	{
