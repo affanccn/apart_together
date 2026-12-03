@@ -18,6 +18,7 @@ class SButton;
 class SEditableTextBox;
 class SImage;
 class SOverlay;
+class SProgressBar;
 class SScrollBox;
 class STextBlock;
 class UATNotebookComponent;
@@ -96,6 +97,7 @@ protected:
 	void ShowBadEndingScreen(EATCh05EndingType EndingType);
 	void ShowFinaleCreditsScreen();
 	void ApplyCurrentBeatVisuals();
+	void RefreshInterludeReadyUI();
 
 	FReply HandleContinueChapterClicked();
 	FReply HandleNextBeatClicked();
@@ -120,6 +122,9 @@ protected:
 	FReply HandleQuitClicked();
 	FReply HandleAdjustSensitivityClicked(float Delta);
 	FReply HandleAdjustVolumeClicked(float Delta);
+	FReply HandleAdjustMusicVolumeClicked(float Delta);
+	FReply HandleAdjustSFXVolumeClicked(float Delta);
+	FReply HandleAdjustAmbientVolumeClicked(float Delta);
 	FReply HandleSelectGraphicsPresetClicked(int32 PresetIndex);
 
 	UFUNCTION()
@@ -157,6 +162,9 @@ protected:
 
 	UFUNCTION()
 	void HandleCh05FinaleCreditsReady();
+
+	UFUNCTION()
+	void HandleInterludeReadyChanged(int32 ReadyCount, int32 RequiredCount);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> EirenPortraitTex;
@@ -220,6 +228,8 @@ private:
 	FButtonStyle BrassOutlineButtonStyle;
 	FButtonStyle ParchmentEntryButtonStyle;
 	FButtonStyle ParchmentEntrySelectedStyle;
+	FProgressBarStyle ATProgressBarStyle;
+	FProgressBarStyle ATTensionBarStyle;
 
 	// Slate handles
 	TSharedPtr<SBorder> RoleCardBorder;
@@ -238,7 +248,7 @@ private:
 
 	TSharedPtr<SBorder> TensionContainer;
 	TSharedPtr<STextBlock> TensionLabelText;
-	TSharedPtr<SBox> TensionFillBox;
+	TSharedPtr<SProgressBar> TensionFillBar;
 
 	TSharedPtr<SBorder> SubtitleContainer;
 	TSharedPtr<SBorder> SpeakerAccentBar;
@@ -263,7 +273,8 @@ private:
 	TSharedPtr<STextBlock> EndSubtitleText;
 	TSharedPtr<STextBlock> EndEpigraphText;
 	TSharedPtr<SBox> EndProgressTrackBox;
-	TSharedPtr<SBox> EndProgressFillBox;
+	TSharedPtr<SProgressBar> EndProgressBar;
+	TSharedPtr<STextBlock> InterludeReadyStatusText;
 	TSharedPtr<SBox> NextBeatButtonBox;
 	TSharedPtr<SBox> ContinueButtonBox;
 	TSharedPtr<SButton> ContinuePrimaryButton;
@@ -287,9 +298,15 @@ private:
 	TSharedPtr<SBorder> SettingsOverlayRoot;
 	TSharedPtr<SButton> SettingsPrimaryButton;
 	TSharedPtr<STextBlock> SensValueText;
-	TSharedPtr<SBox> SensFillBox;
+	TSharedPtr<SProgressBar> SensProgressBar;
 	TSharedPtr<STextBlock> VolValueText;
-	TSharedPtr<SBox> VolFillBox;
+	TSharedPtr<SProgressBar> VolProgressBar;
+	TSharedPtr<STextBlock> MusicVolValueText;
+	TSharedPtr<SProgressBar> MusicVolProgressBar;
+	TSharedPtr<STextBlock> SFXVolValueText;
+	TSharedPtr<SProgressBar> SFXVolProgressBar;
+	TSharedPtr<STextBlock> AmbientVolValueText;
+	TSharedPtr<SProgressBar> AmbientVolProgressBar;
 	TSharedPtr<STextBlock> GfxPresetText;
 
 	// Runtime UI state

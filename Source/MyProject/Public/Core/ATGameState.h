@@ -17,6 +17,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCh05FinaleCreditsReady);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPowerAllocationChanged, EATPowerAllocation, NewAllocation);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRadioSignalBroadcast, const FATWalkieSignal&, Signal);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnDialogueBroadcast, const FText&, SpeakerName, const FText&, DialogueLine, float, Duration);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnInterludeReadyChanged, int32, ReadyCount, int32, RequiredCount);
 
 UCLASS()
 class MYPROJECT_API AATGameState : public AGameStateBase
@@ -119,6 +120,24 @@ public:
 	UFUNCTION(NetMulticast, Reliable, BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Dialogue")
 	void Multicast_BroadcastDialogue(const FText& SpeakerName, const FText& DialogueLine, float Duration = 4.0f);
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void SetInterludeReadyAuthority(EATPlayerRole InRole, bool bReady);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void ResetInterludeReadyAuthority();
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
+	int32 GetInterludeReadyCount() const;
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
+	int32 GetInterludeRequiredCount() const;
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
+	bool IsRoleInterludeReady(EATPlayerRole InRole) const;
+
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Progression")
+	FOnInterludeReadyChanged OnInterludeReadyChanged;
+
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Progression")
 	FOnChapter1StageChanged OnChapter1StageChanged;
 
@@ -170,6 +189,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_PowerAllocation();
+
+	UFUNCTION()
+	void OnRep_InterludeReady();
 
 	void PlayCh04PactLine1();
 	void PlayCh04PactLine2();
@@ -247,6 +269,12 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	FRotator KaelCheckpointRotation = FRotator::ZeroRotator;
+
+	UPROPERTY(ReplicatedUsing = OnRep_InterludeReady, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	bool bEirenInterludeReady = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_InterludeReady, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	bool bKaelInterludeReady = false;
 
 private:
 	bool bCh04KaelTapeHeard = false;

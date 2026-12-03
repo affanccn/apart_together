@@ -7,6 +7,7 @@
 #include "Components/AudioComponent.h"
 #include "Core/ATGameMode.h"
 #include "Core/ATGameState.h"
+#include "Core/ATPlayerState.h"
 #include "Core/ATSaveGame.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
@@ -769,7 +770,7 @@ void AATPlayerController::Server_RequestRetryCh05Decision_Implementation()
 
 void AATPlayerController::RequestTravelToNextChapter()
 {
-	if (IsLocalController() && IsHostAuthorizedController())
+	if (IsLocalController())
 	{
 		Server_RequestTravelToNextChapter();
 	}
@@ -777,18 +778,60 @@ void AATPlayerController::RequestTravelToNextChapter()
 
 void AATPlayerController::Server_RequestTravelToNextChapter_Implementation()
 {
-	if (!IsHostAuthorizedController())
+	UWorld* World = GetWorld();
+	AATGameState* ATGS = World ? World->GetGameState<AATGameState>() : nullptr;
+	AATGameMode* ATGM = World ? World->GetAuthGameMode<AATGameMode>() : nullptr;
+	if (!ATGS || !ATGM)
 	{
-		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToNextChapter rejected: non-host controller %s."), *GetNameSafe(this));
 		return;
 	}
 
-	if (UWorld* World = GetWorld())
+	const bool bAnyChapterComplete =
+		(ATGS->GetChapter1Stage() == EATChapter1Stage::Chapter1Complete) ||
+		(ATGS->GetChapter2Stage() == EATChapter2Stage::Chapter2Complete) ||
+		(ATGS->GetChapter3Stage() == EATChapter3Stage::Chapter3Complete) ||
+		(ATGS->GetChapter4Stage() == EATChapter4Stage::Chapter4Complete);
+	if (!bAnyChapterComplete)
 	{
-		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToNextChapter rejected: no chapter complete stage active (%s)."), *GetNameSafe(this));
+		return;
+	}
+
+	const int32 RequiredCount = ATGS->GetInterludeRequiredCount();
+	if (RequiredCount <= 1)
+	{
+		if (!IsHostAuthorizedController())
 		{
-			ATGM->TravelToNextChapterAuthority();
+			UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToNextChapter rejected in solo: non-host controller %s."), *GetNameSafe(this));
+			return;
 		}
+		ATGM->TravelToNextChapterAuthority();
+		return;
+	}
+
+	EATPlayerRole CallerRole = EATPlayerRole::None;
+	if (const AATPlayerState* ATPS = GetPlayerState<AATPlayerState>())
+	{
+		CallerRole = ATPS->GetPlayerRole();
+	}
+	if (CallerRole == EATPlayerRole::None)
+	{
+		if (const AATPlayerBase* ATPlayer = GetPawn<AATPlayerBase>())
+		{
+			CallerRole = ATPlayer->GetPlayerRole();
+		}
+	}
+
+	if (CallerRole != EATPlayerRole::Eiren && CallerRole != EATPlayerRole::Kael)
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToNextChapter rejected: controller %s has no valid role."), *GetNameSafe(this));
+		return;
+	}
+
+	ATGS->SetInterludeReadyAuthority(CallerRole, true);
+	if (ATGS->GetInterludeReadyCount() >= RequiredCount)
+	{
+		ATGM->TravelToNextChapterAuthority();
 	}
 }
 

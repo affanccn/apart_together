@@ -18,8 +18,11 @@
 #include "Widgets/Input/SEditableTextBox.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/Layout/SSafeZone.h"
+#include "Widgets/Layout/SScaleBox.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/Layout/SSpacer.h"
+#include "Widgets/Notifications/SProgressBar.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/Text/STextBlock.h"
@@ -118,6 +121,16 @@ void UATCinematicUIWidget::InitBrushesAndStyles()
 		.SetPressed(EntrySelectedBrush)
 		.SetNormalPadding(FMargin(12.0f, 8.0f))
 		.SetPressedPadding(FMargin(12.0f, 8.0f));
+
+	ATProgressBarStyle = FProgressBarStyle()
+		.SetBackgroundImage(TensionTrackBrush)
+		.SetFillImage(BrassHairlineBrush)
+		.SetMarqueeImage(BrassHairlineBrush);
+
+	ATTensionBarStyle = FProgressBarStyle()
+		.SetBackgroundImage(TensionTrackBrush)
+		.SetFillImage(TensionFillBrush)
+		.SetMarqueeImage(TensionFillBrush);
 }
 
 void UATCinematicUIWidget::LoadUITexturesIfNeeded()
@@ -162,7 +175,13 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		.VAlign(VAlign_Top)
 		.Padding(FMargin(32.0f, 26.0f, 0.0f, 0.0f))
 		[
-			SAssignNew(RoleCardBorder, SBorder)
+			SNew(SSafeZone)
+			.PadLeft(true)
+			.PadTop(true)
+			.PadRight(false)
+			.PadBottom(false)
+			[
+				SAssignNew(RoleCardBorder, SBorder)
 			.BorderImage(&ObsidianCardBrush)
 			.Padding(FMargin(12.0f, 10.0f))
 			[
@@ -221,6 +240,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 					]
 				]
 			]
+			]
 		]
 
 		// ============================================================
@@ -231,7 +251,13 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		.VAlign(VAlign_Top)
 		.Padding(FMargin(0.0f, 46.0f, 0.0f, 0.0f))
 		[
-			SAssignNew(IntroBannerContainer, SBorder)
+			SNew(SSafeZone)
+			.PadLeft(false)
+			.PadTop(true)
+			.PadRight(false)
+			.PadBottom(false)
+			[
+				SAssignNew(IntroBannerContainer, SBorder)
 			.BorderImage(FCoreStyle::Get().GetBrush("NoBrush"))
 			.Padding(FMargin(0.0f))
 			.Visibility(EVisibility::HitTestInvisible)
@@ -270,6 +296,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 					.ShadowOffset(FVector2D(1.5f, 1.5f))
 					.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.90f))
 				]
+			]
 			]
 		]
 
@@ -335,12 +362,19 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		.VAlign(VAlign_Bottom)
 		.Padding(FMargin(0.0f, 0.0f, 32.0f, 24.0f))
 		[
-			SAssignNew(KeyLegendText, STextBlock)
-			.Font(MakeATFont("Regular", 9.5f, 60))
-			.ColorAndOpacity(FLinearColor(0.86f, 0.84f, 0.78f, 0.50f))
-			.ShadowOffset(FVector2D(1.0f, 1.0f))
-			.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.75f))
-			.Text(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [J] G\u00fcnl\u00fck   \u00b7   [F] Fener")))
+			SNew(SSafeZone)
+			.PadLeft(false)
+			.PadTop(false)
+			.PadRight(true)
+			.PadBottom(true)
+			[
+				SAssignNew(KeyLegendText, STextBlock)
+				.Font(MakeATFont("Regular", 9.5f, 60))
+				.ColorAndOpacity(FLinearColor(0.86f, 0.84f, 0.78f, 0.50f))
+				.ShadowOffset(FVector2D(1.0f, 1.0f))
+				.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.75f))
+				.Text(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [J] G\u00fcnl\u00fck   \u00b7   [F] Fener")))
+			]
 		]
 
 		// ============================================================
@@ -351,40 +385,40 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		.VAlign(VAlign_Bottom)
 		.Padding(FMargin(0.0f, 0.0f, 0.0f, 182.0f))
 		[
-			SAssignNew(TensionContainer, SBorder)
-			.BorderImage(&ObsidianCardBrush)
-			.Padding(FMargin(16.0f, 10.0f))
-			.Visibility(EVisibility::Collapsed)
+			SNew(SSafeZone)
+			.PadLeft(false)
+			.PadTop(false)
+			.PadRight(false)
+			.PadBottom(true)
 			[
-				SNew(SVerticalBox)
-				+ SVerticalBox::Slot()
-				.AutoHeight()
-				.HAlign(HAlign_Center)
-				.Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
+				SAssignNew(TensionContainer, SBorder)
+				.BorderImage(&ObsidianCardBrush)
+				.Padding(FMargin(16.0f, 10.0f))
+				.Visibility(EVisibility::Collapsed)
 				[
-					SAssignNew(TensionLabelText, STextBlock)
-					.Font(MakeATFont("Bold", 10.0f, 150))
-					.ColorAndOpacity(ATCinematicPalette::CoreAccent)
-				]
-				+ SVerticalBox::Slot()
-				.AutoHeight()
-				.HAlign(HAlign_Center)
-				[
-					SNew(SBox)
-					.WidthOverride(280.0f)
-					.HeightOverride(7.0f)
+					SNew(SVerticalBox)
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.HAlign(HAlign_Center)
+					.Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
 					[
-						SNew(SBorder)
-						.BorderImage(&TensionTrackBrush)
-						.Padding(FMargin(1.0f))
-						.HAlign(HAlign_Left)
+						SAssignNew(TensionLabelText, STextBlock)
+						.Font(MakeATFont("Bold", 10.0f, 150))
+						.ColorAndOpacity(ATCinematicPalette::CoreAccent)
+					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.HAlign(HAlign_Center)
+					[
+						SNew(SBox)
+						.WidthOverride(280.0f)
+						.HeightOverride(7.0f)
 						[
-							SAssignNew(TensionFillBox, SBox)
-							.WidthOverride(278.0f)
-							[
-								SNew(SBorder)
-								.BorderImage(&TensionFillBrush)
-							]
+							SAssignNew(TensionFillBar, SProgressBar)
+							.Style(&ATTensionBarStyle)
+							.FillColorAndOpacity(FLinearColor::White)
+							.BorderPadding(FVector2D::ZeroVector)
+							.Percent(1.0f)
 						]
 					]
 				]
@@ -399,7 +433,13 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		.VAlign(VAlign_Bottom)
 		.Padding(FMargin(0.0f, 0.0f, 0.0f, 54.0f))
 		[
-			SAssignNew(SubtitleContainer, SBorder)
+			SNew(SSafeZone)
+			.PadLeft(false)
+			.PadTop(false)
+			.PadRight(false)
+			.PadBottom(true)
+			[
+				SAssignNew(SubtitleContainer, SBorder)
 			.BorderImage(&SubtitlePanelBrush)
 			.Padding(FMargin(0.0f))
 			.Visibility(EVisibility::Collapsed)
@@ -468,6 +508,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						]
 					]
 				]
+			]
 			]
 		]
 
@@ -652,17 +693,21 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 			SAssignNew(CinematicOverlayRoot, SOverlay)
 			.Visibility(EVisibility::Collapsed)
 			.Clipping(EWidgetClipping::ClipToBounds)
-			// Fullscreen Ken Burns Painted / Graded Film Backdrop
+			// Fullscreen Ken Burns Painted / Graded Film Backdrop (ScaleToFill preserves 16:9 art ratio on 16:10 / 21:9)
 			+ SOverlay::Slot()
 			.HAlign(HAlign_Fill)
 			.VAlign(VAlign_Fill)
 			[
-				SAssignNew(CinematicArtworkImage, SImage)
-				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
-				.Image_Lambda([WeakThis = TWeakObjectPtr<UATCinematicUIWidget>(this)]() -> const FSlateBrush*
-				{
-					return WeakThis.IsValid() ? &WeakThis->ActiveCineBrush : FCoreStyle::Get().GetDefaultBrush();
-				})
+				SNew(SScaleBox)
+				.Stretch(EStretch::ScaleToFill)
+				[
+					SAssignNew(CinematicArtworkImage, SImage)
+					.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+					.Image_Lambda([WeakThis = TWeakObjectPtr<UATCinematicUIWidget>(this)]() -> const FSlateBrush*
+					{
+						return WeakThis.IsValid() ? &WeakThis->ActiveCineBrush : FCoreStyle::Get().GetDefaultBrush();
+					})
+				]
 			]
 			// Dark atmospheric obsidian vignette over the painting so subtitles shine
 			+ SOverlay::Slot()
@@ -791,26 +836,30 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						+ SVerticalBox::Slot()
 						.AutoHeight()
 						.HAlign(HAlign_Center)
-						.Padding(FMargin(0.0f, 0.0f, 0.0f, 16.0f))
+						.Padding(FMargin(0.0f, 0.0f, 0.0f, 12.0f))
 						[
 							SAssignNew(EndProgressTrackBox, SBox)
 							.WidthOverride(360.0f)
-							.HeightOverride(3.0f)
+							.HeightOverride(4.0f)
 							.Visibility(EVisibility::Collapsed)
 							[
-								SNew(SBorder)
-								.BorderImage(&TensionTrackBrush)
-								.Padding(FMargin(0.0f))
-								.HAlign(HAlign_Left)
-								[
-									SAssignNew(EndProgressFillBox, SBox)
-									.WidthOverride(360.0f)
-									[
-										SNew(SImage)
-										.Image(&BrassHairlineBrush)
-									]
-								]
+								SAssignNew(EndProgressBar, SProgressBar)
+								.Style(&ATProgressBarStyle)
+								.FillColorAndOpacity(FLinearColor::White)
+								.BorderPadding(FVector2D::ZeroVector)
+								.Percent(0.0f)
 							]
+						]
+						+ SVerticalBox::Slot()
+						.AutoHeight()
+						.HAlign(HAlign_Center)
+						.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+						[
+							SAssignNew(InterludeReadyStatusText, STextBlock)
+							.Font(MakeATFont("Bold", 10.0f, 140))
+							.ColorAndOpacity(ATCinematicPalette::KaelAccent)
+							.Justification(ETextJustify::Center)
+							.Visibility(EVisibility::Collapsed)
 						]
 						+ SVerticalBox::Slot()
 						.AutoHeight()
@@ -1047,14 +1096,18 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 			SAssignNew(MainMenuOverlayRoot, SOverlay)
 			.Visibility(EVisibility::Collapsed)
 			.Clipping(EWidgetClipping::ClipToBounds)
-			// Animated Key-Art Backdrop
+			// Animated Key-Art Backdrop (ScaleToFill preserves 16:9 key-art ratio on all aspect ratios)
 			+ SOverlay::Slot()
 			.HAlign(HAlign_Fill)
 			.VAlign(VAlign_Fill)
 			[
-				SAssignNew(MainMenuBackdropImage, SImage)
-				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
-				.Image(&CineCh01Brush)
+				SNew(SScaleBox)
+				.Stretch(EStretch::ScaleToFill)
+				[
+					SAssignNew(MainMenuBackdropImage, SImage)
+					.RenderTransformPivot(FVector2D(0.5f, 0.5f))
+					.Image(&CineCh01Brush)
+				]
 			]
 			// Obsidian Vignette Scrim
 			+ SOverlay::Slot()
@@ -1069,8 +1122,14 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 			.VAlign(VAlign_Center)
 			.Padding(FMargin(88.0f, 0.0f, 0.0f, 0.0f))
 			[
-				SNew(SBox)
-				.WidthOverride(440.0f)
+				SNew(SSafeZone)
+				.PadLeft(true)
+				.PadTop(false)
+				.PadRight(false)
+				.PadBottom(false)
+				[
+					SNew(SBox)
+					.WidthOverride(440.0f)
 				[
 					SNew(SBorder)
 					.BorderImage(&ObsidianCardBrush)
@@ -1313,11 +1372,12 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						]
 					]
 				]
+				]
 			]
 		]
 
 		// ============================================================
-		// 11. SHARED LIVE SETTINGS PANEL (SENSITIVITY / VOLUME / RTX 3050)
+		// 11. SHARED LIVE SETTINGS PANEL (SENSITIVITY / AUDIO MIX / GFX)
 		// ============================================================
 		+ SOverlay::Slot()
 		.HAlign(HAlign_Center)
@@ -1325,11 +1385,11 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		[
 			SAssignNew(SettingsOverlayRoot, SBorder)
 			.BorderImage(&ObsidianCardBrush)
-			.Padding(FMargin(36.0f, 30.0f))
+			.Padding(FMargin(32.0f, 24.0f))
 			.Visibility(EVisibility::Collapsed)
 			[
 				SNew(SBox)
-				.WidthOverride(480.0f)
+				.WidthOverride(490.0f)
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -1339,15 +1399,15 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						.ColorAndOpacity(ATCinematicPalette::BrassGold)
 						.Text(FText::FromString(TEXT("S \u0130 S T E M   A Y A R L A R I")))
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 18.0f, 0.0f, 6.0f))
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 12.0f, 0.0f, 4.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.0f)
-						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Fare Hassasiyeti"))) ]
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Fare Hassasiyeti"))) ]
 						+ SHorizontalBox::Slot().AutoWidth()
-						[ SAssignNew(SensValueText, STextBlock).Font(MakeATFont("Bold", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("1.00x"))) ]
+						[ SAssignNew(SensValueText, STextBlock).Font(MakeATFont("Bold", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("1.00x"))) ]
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 14.0f))
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
@@ -1360,8 +1420,11 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						[
 							SNew(SBox).HeightOverride(8.0f)
 							[
-								SNew(SBorder).BorderImage(&TensionTrackBrush).Padding(FMargin(0.0f)).HAlign(HAlign_Left)
-								[ SAssignNew(SensFillBox, SBox).WidthOverride(120.0f)[ SNew(SImage).Image(&BrassHairlineBrush) ] ]
+								SAssignNew(SensProgressBar, SProgressBar)
+								.Style(&ATProgressBarStyle)
+								.FillColorAndOpacity(FLinearColor::White)
+								.BorderPadding(FVector2D::ZeroVector)
+								.Percent(0.32f)
 							]
 						]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
@@ -1371,15 +1434,15 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
 						]
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f, 0.0f, 6.0f))
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 2.0f, 0.0f, 4.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.0f)
-						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Ses Seviyesi"))) ]
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Ana Ses Seviyesi"))) ]
 						+ SHorizontalBox::Slot().AutoWidth()
-						[ SAssignNew(VolValueText, STextBlock).Font(MakeATFont("Bold", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("%85"))) ]
+						[ SAssignNew(VolValueText, STextBlock).Font(MakeATFont("Bold", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("%85"))) ]
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 16.0f))
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
@@ -1392,14 +1455,122 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						[
 							SNew(SBox).HeightOverride(8.0f)
 							[
-								SNew(SBorder).BorderImage(&TensionTrackBrush).Padding(FMargin(0.0f)).HAlign(HAlign_Left)
-								[ SAssignNew(VolFillBox, SBox).WidthOverride(240.0f)[ SNew(SImage).Image(&BrassHairlineBrush) ] ]
+								SAssignNew(VolProgressBar, SProgressBar)
+								.Style(&ATProgressBarStyle)
+								.FillColorAndOpacity(FLinearColor::White)
+								.BorderPadding(FVector2D::ZeroVector)
+								.Percent(0.85f)
 							]
 						]
 						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
 						[
 							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
 							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustVolumeClicked, 0.10f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 2.0f, 0.0f, 4.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("M\u00fczik Seviyesi"))) ]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[ SAssignNew(MusicVolValueText, STextBlock).Font(MakeATFont("Bold", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("%80"))) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustMusicVolumeClicked, -0.10f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("-"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+						[
+							SNew(SBox).HeightOverride(8.0f)
+							[
+								SAssignNew(MusicVolProgressBar, SProgressBar)
+								.Style(&ATProgressBarStyle)
+								.FillColorAndOpacity(FLinearColor::White)
+								.BorderPadding(FVector2D::ZeroVector)
+								.Percent(0.80f)
+							]
+						]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustMusicVolumeClicked, 0.10f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 2.0f, 0.0f, 4.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Efekt (SFX) Seviyesi"))) ]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[ SAssignNew(SFXVolValueText, STextBlock).Font(MakeATFont("Bold", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("%100"))) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustSFXVolumeClicked, -0.10f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("-"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+						[
+							SNew(SBox).HeightOverride(8.0f)
+							[
+								SAssignNew(SFXVolProgressBar, SProgressBar)
+								.Style(&ATProgressBarStyle)
+								.FillColorAndOpacity(FLinearColor::White)
+								.BorderPadding(FVector2D::ZeroVector)
+								.Percent(1.0f)
+							]
+						]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustSFXVolumeClicked, 0.10f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 2.0f, 0.0f, 4.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Ortam (Ambient) Sesi"))) ]
+						+ SHorizontalBox::Slot().AutoWidth()
+						[ SAssignNew(AmbientVolValueText, STextBlock).Font(MakeATFont("Bold", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("%90"))) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustAmbientVolumeClicked, -0.10f))
+							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("-"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f).VAlign(VAlign_Center)
+						[
+							SNew(SBox).HeightOverride(8.0f)
+							[
+								SAssignNew(AmbientVolProgressBar, SProgressBar)
+								.Style(&ATProgressBarStyle)
+								.FillColorAndOpacity(FLinearColor::White)
+								.BorderPadding(FVector2D::ZeroVector)
+								.Percent(0.90f)
+							]
+						]
+						+ SHorizontalBox::Slot().AutoWidth().Padding(FMargin(8.0f, 0.0f, 0.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleAdjustAmbientVolumeClicked, 0.10f))
 							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
 						]
 					]
@@ -1499,6 +1670,7 @@ void UATCinematicUIWidget::NativeDestruct()
 		GS->OnChapter4StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter4StageChanged);
 		GS->OnChapter5StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter5StageChanged);
 		GS->OnCh05FinaleCreditsReady.RemoveDynamic(this, &UATCinematicUIWidget::HandleCh05FinaleCreditsReady);
+		GS->OnInterludeReadyChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleInterludeReadyChanged);
 	}
 	BoundGameState.Reset();
 
@@ -1530,7 +1702,7 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	InteractPromptText.Reset();
 	TensionContainer.Reset();
 	TensionLabelText.Reset();
-	TensionFillBox.Reset();
+	TensionFillBar.Reset();
 	SubtitleContainer.Reset();
 	SpeakerAccentBar.Reset();
 	SpeakerPortraitBox.Reset();
@@ -1552,7 +1724,8 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	EndSubtitleText.Reset();
 	EndEpigraphText.Reset();
 	EndProgressTrackBox.Reset();
-	EndProgressFillBox.Reset();
+	EndProgressBar.Reset();
+	InterludeReadyStatusText.Reset();
 	NextBeatButtonBox.Reset();
 	ContinueButtonBox.Reset();
 	ContinuePrimaryButton.Reset();
@@ -1572,9 +1745,15 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	SettingsOverlayRoot.Reset();
 	SettingsPrimaryButton.Reset();
 	SensValueText.Reset();
-	SensFillBox.Reset();
+	SensProgressBar.Reset();
 	VolValueText.Reset();
-	VolFillBox.Reset();
+	VolProgressBar.Reset();
+	MusicVolValueText.Reset();
+	MusicVolProgressBar.Reset();
+	SFXVolValueText.Reset();
+	SFXVolProgressBar.Reset();
+	AmbientVolValueText.Reset();
+	AmbientVolProgressBar.Reset();
 	GfxPresetText.Reset();
 
 	Super::ReleaseSlateResources(bReleaseChildren);
@@ -1619,6 +1798,7 @@ void UATCinematicUIWidget::CheckAndBindCurrentGameState()
 		PrevGS->OnChapter4StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter4StageChanged);
 		PrevGS->OnChapter5StageChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleChapter5StageChanged);
 		PrevGS->OnCh05FinaleCreditsReady.RemoveDynamic(this, &UATCinematicUIWidget::HandleCh05FinaleCreditsReady);
+		PrevGS->OnInterludeReadyChanged.RemoveDynamic(this, &UATCinematicUIWidget::HandleInterludeReadyChanged);
 	}
 
 	BoundGameState = CurrentGS;
@@ -1630,6 +1810,7 @@ void UATCinematicUIWidget::CheckAndBindCurrentGameState()
 	CurrentGS->OnChapter4StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter4StageChanged);
 	CurrentGS->OnChapter5StageChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleChapter5StageChanged);
 	CurrentGS->OnCh05FinaleCreditsReady.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleCh05FinaleCreditsReady);
+	CurrentGS->OnInterludeReadyChanged.AddUniqueDynamic(this, &UATCinematicUIWidget::HandleInterludeReadyChanged);
 
 	if (bSwitchedWorld)
 	{
@@ -1644,6 +1825,10 @@ void UATCinematicUIWidget::CheckAndBindCurrentGameState()
 		if (CinematicOverlayRoot.IsValid() && !bMainMenuVisible)
 		{
 			CinematicOverlayRoot->SetVisibility(EVisibility::Collapsed);
+		}
+		if (InterludeReadyStatusText.IsValid())
+		{
+			InterludeReadyStatusText->SetVisibility(EVisibility::Collapsed);
 		}
 		PurgeLegacyPrototypeWidgets();
 		UpdateInputModeForOverlays();
@@ -1804,7 +1989,7 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 			}
 
 			// 5. Tension Bar (Ledge Hang / Steam Trap) — update label FText only on state switch
-			if (TensionContainer.IsValid() && TensionLabelText.IsValid() && TensionFillBox.IsValid())
+			if (TensionContainer.IsValid() && TensionLabelText.IsValid() && TensionFillBar.IsValid())
 			{
 				if (ATPlayer->IsHangingOnLedge())
 				{
@@ -1815,7 +2000,7 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 						TensionContainer->SetVisibility(EVisibility::HitTestInvisible);
 						TensionLabelText->SetText(FText::FromString(TEXT("TUTUNMA G\u00dcC\u00dc   \u00b7   [SPACE / E: BIRAK]")));
 					}
-					TensionFillBox->SetWidthOverride(278.0f * Ratio);
+					TensionFillBar->SetPercent(Ratio);
 				}
 				else if (ATPlayer->IsInSteamTrap())
 				{
@@ -1824,7 +2009,7 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 						LastTensionDisplayMode = 2;
 						TensionContainer->SetVisibility(EVisibility::HitTestInvisible);
 						TensionLabelText->SetText(FText::FromString(TEXT("BUHAR TUZA\u011eI AKT\u0130F   \u00b7   TAHL\u0130YE VANASINI BULUN")));
-						TensionFillBox->SetWidthOverride(278.0f);
+						TensionFillBar->SetPercent(1.0f);
 					}
 				}
 				else if (LastTensionDisplayMode != 0)
@@ -1869,10 +2054,10 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 				CinematicArtworkImage->SetRenderOpacity(ImgFade);
 			}
 
-			if (EndProgressFillBox.IsValid())
+			if (EndProgressBar.IsValid())
 			{
 				const float TotalFrac = FMath::Clamp(ChapterEndAutoElapsed / FMath::Max(0.1f, ChapterEndAutoTotal), 0.0f, 1.0f);
-				EndProgressFillBox->SetWidthOverride(360.0f * TotalFrac);
+				EndProgressBar->SetPercent(TotalFrac);
 			}
 
 			if (CurrentBeatElapsed >= Beat.Duration)
@@ -2502,7 +2687,70 @@ void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Magical_Interface_5-1_Cue.Magical_Interface_5-1_Cue"), 0.48f, 0.92f);
 	}
 
+	RefreshInterludeReadyUI();
 	UpdateInputModeForOverlays();
+}
+
+void UATCinematicUIWidget::HandleInterludeReadyChanged(int32 ReadyCount, int32 RequiredCount)
+{
+	RefreshInterludeReadyUI();
+}
+
+void UATCinematicUIWidget::RefreshInterludeReadyUI()
+{
+	if (!InterludeReadyStatusText.IsValid())
+	{
+		return;
+	}
+
+	const AATGameState* GS = BoundGameState.IsValid()
+		? BoundGameState.Get()
+		: (GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr);
+
+	if (!bChapterEndVisible || !GS)
+	{
+		InterludeReadyStatusText->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
+
+	const int32 RequiredCount = GS->GetInterludeRequiredCount();
+	if (RequiredCount < 2)
+	{
+		InterludeReadyStatusText->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
+
+	const int32 ReadyCount = GS->GetInterludeReadyCount();
+	FString StatusStr;
+	FLinearColor StatusColor = ATCinematicPalette::KaelAccent;
+
+	if (ReadyCount >= RequiredCount)
+	{
+		StatusStr = TEXT("2/2 OYUNCU HAZIR  \u00b7  SONRAK\u0130 B\u00d6L\u00dcME GE\u00c7\u0130L\u0130YOR...");
+		StatusColor = ATCinematicPalette::EirenAccent;
+	}
+	else if (ReadyCount == 1)
+	{
+		if (GS->IsRoleInterludeReady(CurrentRole))
+		{
+			StatusStr = TEXT("1/2 OYUNCU HAZIR  \u00b7  D\u0130\u011eER OYUNCU BEKLEN\u0130YOR...");
+			StatusColor = ATCinematicPalette::KaelAccent;
+		}
+		else
+		{
+			StatusStr = TEXT("1/2 OYUNCU HAZIR  \u00b7  ORTA\u011eINIZ HAZIR \u2014 [ENTER] \u0130LE ONAYLAYIN");
+			StatusColor = ATCinematicPalette::BrassGold;
+		}
+	}
+	else
+	{
+		StatusStr = TEXT("CO-OP GE\u00c7\u0130\u015e\u0130  \u00b7  0/2 OYUNCU HAZIR (ATLAMAK \u0130\u00c7\u0130N \u0130K\u0130 OYUNCU ONAYI GEREK\u0130R)");
+		StatusColor = ATCinematicPalette::MutedSilver;
+	}
+
+	InterludeReadyStatusText->SetColorAndOpacity(StatusColor);
+	InterludeReadyStatusText->SetText(FText::FromString(StatusStr));
+	InterludeReadyStatusText->SetVisibility(EVisibility::HitTestInvisible);
 }
 
 void UATCinematicUIWidget::ApplyCurrentBeatVisuals()
@@ -2603,8 +2851,9 @@ void UATCinematicUIWidget::ShowBadEndingScreen(EATCh05EndingType EndingType)
 	if (EndSubtitleText.IsValid()) { EndSubtitleText->SetText(FText::FromString(TEXT("B \u00d6 L \u00dc M   V   \u00b7   S O N   A K T A R I M"))); }
 	if (EndEpigraphText.IsValid()) { EndEpigraphText->SetText(FText::FromString(Epigraph)); }
 
-	if (EndProgressTrackBox.IsValid()) { EndProgressTrackBox->SetVisibility(EVisibility::Collapsed); }
-	if (NextBeatButtonBox.IsValid())   { NextBeatButtonBox->SetVisibility(EVisibility::Collapsed); }
+	if (EndProgressTrackBox.IsValid())      { EndProgressTrackBox->SetVisibility(EVisibility::Collapsed); }
+	if (InterludeReadyStatusText.IsValid()) { InterludeReadyStatusText->SetVisibility(EVisibility::Collapsed); }
+	if (NextBeatButtonBox.IsValid())        { NextBeatButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (ContinueButtonBox.IsValid())   { ContinueButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (RetryButtonBox.IsValid())      { RetryButtonBox->SetVisibility(EVisibility::Visible); }
 	if (CreditsButtonBox.IsValid())    { CreditsButtonBox->SetVisibility(EVisibility::Collapsed); }
@@ -2643,8 +2892,9 @@ void UATCinematicUIWidget::ShowFinaleCreditsScreen()
 	if (EndSubtitleText.IsValid()) { EndSubtitleText->SetText(FText::FromString(TEXT("\u201c\u0130ki ayr\u0131 oda. Tek bir denge. G\u00fcne\u015f \u0131\u015f\u0131\u011f\u0131na birlikte \u00e7\u0131kt\u0131n\u0131z.\u201d"))); }
 	if (EndEpigraphText.IsValid()) { EndEpigraphText->SetText(FText::FromString(TEXT("Oynad\u0131\u011f\u0131n\u0131z i\u00e7in te\u015fekk\u00fcrler."))); }
 
-	if (EndProgressTrackBox.IsValid()) { EndProgressTrackBox->SetVisibility(EVisibility::Collapsed); }
-	if (NextBeatButtonBox.IsValid())   { NextBeatButtonBox->SetVisibility(EVisibility::Collapsed); }
+	if (EndProgressTrackBox.IsValid())      { EndProgressTrackBox->SetVisibility(EVisibility::Collapsed); }
+	if (InterludeReadyStatusText.IsValid()) { InterludeReadyStatusText->SetVisibility(EVisibility::Collapsed); }
+	if (NextBeatButtonBox.IsValid())        { NextBeatButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (ContinueButtonBox.IsValid())   { ContinueButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (RetryButtonBox.IsValid())      { RetryButtonBox->SetVisibility(EVisibility::Collapsed); }
 	if (CreditsButtonBox.IsValid())    { CreditsButtonBox->SetVisibility(EVisibility::Visible); }
@@ -2810,24 +3060,50 @@ void UATCinematicUIWidget::RefreshSettingsDisplay()
 {
 	const float Sens = AATPlayerController::GetGlobalMouseSensitivity();
 	const float Vol = AATPlayerController::GetGlobalMasterVolume();
+	const float MusicVol = AATPlayerController::GetGlobalMusicVolume();
+	const float SFXVol = AATPlayerController::GetGlobalSFXVolume();
+	const float AmbientVol = AATPlayerController::GetGlobalAmbientVolume();
 	const int32 Preset = AATPlayerController::GetGlobalGraphicsPreset();
 
 	if (SensValueText.IsValid())
 	{
 		SensValueText->SetText(FText::FromString(FString::Printf(TEXT("%.2fx"), Sens)));
 	}
-	if (SensFillBox.IsValid())
+	if (SensProgressBar.IsValid())
 	{
-		const float Frac = FMath::Clamp((Sens - 0.3f) / 2.2f, 0.0f, 1.0f);
-		SensFillBox->SetWidthOverride(330.0f * Frac);
+		SensProgressBar->SetPercent(FMath::Clamp((Sens - 0.3f) / 2.2f, 0.0f, 1.0f));
 	}
 	if (VolValueText.IsValid())
 	{
 		VolValueText->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(Vol * 100.0f))));
 	}
-	if (VolFillBox.IsValid())
+	if (VolProgressBar.IsValid())
 	{
-		VolFillBox->SetWidthOverride(330.0f * FMath::Clamp(Vol, 0.0f, 1.0f));
+		VolProgressBar->SetPercent(FMath::Clamp(Vol, 0.0f, 1.0f));
+	}
+	if (MusicVolValueText.IsValid())
+	{
+		MusicVolValueText->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(MusicVol * 100.0f))));
+	}
+	if (MusicVolProgressBar.IsValid())
+	{
+		MusicVolProgressBar->SetPercent(FMath::Clamp(MusicVol, 0.0f, 1.0f));
+	}
+	if (SFXVolValueText.IsValid())
+	{
+		SFXVolValueText->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(SFXVol * 100.0f))));
+	}
+	if (SFXVolProgressBar.IsValid())
+	{
+		SFXVolProgressBar->SetPercent(FMath::Clamp(SFXVol, 0.0f, 1.0f));
+	}
+	if (AmbientVolValueText.IsValid())
+	{
+		AmbientVolValueText->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(AmbientVol * 100.0f))));
+	}
+	if (AmbientVolProgressBar.IsValid())
+	{
+		AmbientVolProgressBar->SetPercent(FMath::Clamp(AmbientVol, 0.0f, 1.0f));
 	}
 	if (GfxPresetText.IsValid())
 	{
@@ -3124,6 +3400,39 @@ FReply UATCinematicUIWidget::HandleAdjustVolumeClicked(float Delta)
 	{
 		PC->ApplyMasterVolume(AATPlayerController::GetGlobalMasterVolume() + Delta);
 		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.42f, 1.0f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleAdjustMusicVolumeClicked(float Delta)
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyMusicVolume(AATPlayerController::GetGlobalMusicVolume() + Delta);
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.38f, 1.02f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleAdjustSFXVolumeClicked(float Delta)
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplySFXVolume(AATPlayerController::GetGlobalSFXVolume() + Delta);
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.44f, 1.04f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleAdjustAmbientVolumeClicked(float Delta)
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyAmbientVolume(AATPlayerController::GetGlobalAmbientVolume() + Delta);
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.38f, 0.96f);
 	}
 	RefreshSettingsDisplay();
 	return FReply::Handled();

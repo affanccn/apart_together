@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Core/ATGameState.h"
+#include "Core/ATPlayerState.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 #include "TimerManager.h"
@@ -53,6 +54,8 @@ void AATGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AATGameState, KaelCheckpointTag);
 	DOREPLIFETIME(AATGameState, KaelCheckpointLocation);
 	DOREPLIFETIME(AATGameState, KaelCheckpointRotation);
+	DOREPLIFETIME(AATGameState, bEirenInterludeReady);
+	DOREPLIFETIME(AATGameState, bKaelInterludeReady);
 }
 
 void AATGameState::SetChapter1Stage(EATChapter1Stage NewStage)
@@ -63,6 +66,10 @@ void AATGameState::SetChapter1Stage(EATChapter1Stage NewStage)
 	}
 
 	Chapter1Stage = NewStage;
+	if (NewStage == EATChapter1Stage::Chapter1Complete)
+	{
+		ResetInterludeReadyAuthority();
+	}
 	OnRep_Chapter1Stage();
 }
 
@@ -74,6 +81,10 @@ void AATGameState::SetChapter2Stage(EATChapter2Stage NewStage)
 	}
 
 	Chapter2Stage = NewStage;
+	if (NewStage == EATChapter2Stage::Chapter2Complete)
+	{
+		ResetInterludeReadyAuthority();
+	}
 	OnRep_Chapter2Stage();
 }
 
@@ -85,6 +96,10 @@ void AATGameState::SetChapter3Stage(EATChapter3Stage NewStage)
 	}
 
 	Chapter3Stage = NewStage;
+	if (NewStage == EATChapter3Stage::Chapter3Complete)
+	{
+		ResetInterludeReadyAuthority();
+	}
 	OnRep_Chapter3Stage();
 }
 
@@ -96,6 +111,10 @@ void AATGameState::SetChapter4Stage(EATChapter4Stage NewStage)
 	}
 
 	Chapter4Stage = NewStage;
+	if (NewStage == EATChapter4Stage::Chapter4Complete)
+	{
+		ResetInterludeReadyAuthority();
+	}
 	OnRep_Chapter4Stage();
 }
 
@@ -598,6 +617,90 @@ void AATGameState::OnRep_Ch05Ending()
 void AATGameState::OnRep_PowerAllocation()
 {
 	OnPowerAllocationChanged.Broadcast(CurrentPowerAllocation);
+}
+
+void AATGameState::SetInterludeReadyAuthority(EATPlayerRole InRole, bool bReady)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	bool bChanged = false;
+	if (InRole == EATPlayerRole::Eiren && bEirenInterludeReady != bReady)
+	{
+		bEirenInterludeReady = bReady;
+		bChanged = true;
+	}
+	else if (InRole == EATPlayerRole::Kael && bKaelInterludeReady != bReady)
+	{
+		bKaelInterludeReady = bReady;
+		bChanged = true;
+	}
+
+	if (bChanged)
+	{
+		OnRep_InterludeReady();
+	}
+}
+
+void AATGameState::ResetInterludeReadyAuthority()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	bEirenInterludeReady = false;
+	bKaelInterludeReady = false;
+	OnRep_InterludeReady();
+}
+
+int32 AATGameState::GetInterludeReadyCount() const
+{
+	return (bEirenInterludeReady ? 1 : 0) + (bKaelInterludeReady ? 1 : 0);
+}
+
+int32 AATGameState::GetInterludeRequiredCount() const
+{
+	const UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_Standalone)
+	{
+		return 1;
+	}
+
+	int32 ActiveRoleCount = 0;
+	for (const APlayerState* PS : PlayerArray)
+	{
+		if (const AATPlayerState* ATPS = Cast<AATPlayerState>(PS))
+		{
+			const EATPlayerRole PlayerRole = ATPS->GetPlayerRole();
+			if (PlayerRole == EATPlayerRole::Eiren || PlayerRole == EATPlayerRole::Kael)
+			{
+				++ActiveRoleCount;
+			}
+		}
+	}
+
+	return FMath::Clamp(ActiveRoleCount, 1, 2);
+}
+
+bool AATGameState::IsRoleInterludeReady(EATPlayerRole InRole) const
+{
+	if (InRole == EATPlayerRole::Eiren)
+	{
+		return bEirenInterludeReady;
+	}
+	if (InRole == EATPlayerRole::Kael)
+	{
+		return bKaelInterludeReady;
+	}
+	return false;
+}
+
+void AATGameState::OnRep_InterludeReady()
+{
+	OnInterludeReadyChanged.Broadcast(GetInterludeReadyCount(), GetInterludeRequiredCount());
 }
 
 void AATGameState::Multicast_BroadcastRadioSignal_Implementation(const FATWalkieSignal& Signal)
