@@ -16,7 +16,8 @@
 
 AATSteamTrapRoom::AATSteamTrapRoom()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
@@ -58,7 +59,18 @@ void AATSteamTrapRoom::OnConstruction(const FTransform& Transform)
 void AATSteamTrapRoom::BeginPlay()
 {
 	Super::BeginPlay();
+	if (EntryDoorMesh)
+	{
+		EntryDoorClosedRelLoc = EntryDoorMesh->GetRelativeLocation();
+	}
+	if (ExitDoorMesh)
+	{
+		ExitDoorClosedRelLoc = ExitDoorMesh->GetRelativeLocation();
+	}
+	DoorClosedAlpha = (TrapState == EATSteamTrapState::Active) ? 1.0f : 0.0f;
+	bBeginPlayInitialized = true;
 	RefreshTrapVisuals();
+	ApplyDoorPositions();
 
 	if (TrapTriggerBox)
 	{
@@ -99,6 +111,15 @@ void AATSteamTrapRoom::OnTrapTriggerBeginOverlap(UPrimitiveComponent* Overlapped
 
 	UWorld* World = GetWorld();
 	AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+
+	// Gently pull Eiren inside chamber bounds so animated door closure cannot pin her in the threshold.
+	const FTransform RoomXform = GetActorTransform();
+	FVector LocalPos = RoomXform.InverseTransformPosition(PlayerCharacter->GetActorLocation());
+	if (FMath::Abs(LocalPos.X) > 95.0f)
+	{
+		LocalPos.X = FMath::Clamp(LocalPos.X, -85.0f, 85.0f);
+		PlayerCharacter->TeleportTo(RoomXform.TransformPosition(LocalPos), PlayerCharacter->GetActorRotation(), false, true);
+	}
 
 	TrappedEiren = PlayerCharacter;
 	TrapState = EATSteamTrapState::Active;
@@ -229,6 +250,13 @@ void AATSteamTrapRoom::OnSurvivalTimerExpired()
 	AATPlayerBase* Eiren = TrappedEiren.Get();
 	if (World && Eiren)
 	{
+		const float DistSq = FVector::DistSquared(Eiren->GetActorLocation(), GetActorLocation());
+		if (DistSq > FMath::Square(340.0f))
+		{
+			ResetTrapAuthority();
+			return;
+		}
+
 		if (AATGameState* GS = World->GetGameState<AATGameState>())
 		{
 			GS->Multicast_BroadcastDialogue(
@@ -261,20 +289,71 @@ void AATSteamTrapRoom::OnRep_TrapState()
 	}
 }
 
-void AATSteamTrapRoom::RefreshTrapVisuals()
+void AATSteamTrapRoom::Tick(float DeltaTime)
 {
-	const bool bDoorsClosed = (TrapState == EATSteamTrapState::Active);
+	Super::Tick(DeltaTime);
+
+	if (!bBeginPlayInitialized)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	const float TargetAlpha = (TrapState == EATSteamTrapState::Active) ? 1.0f : 0.0f;
+	const float Speed = (TargetAlpha > DoorClosedAlpha) ? (1.0f / 0.45f) : (1.0f / 0.55f);
+	DoorClosedAlpha = FMath::FInterpConstantTo(DoorClosedAlpha, TargetAlpha, DeltaTime, Speed);
+	ApplyDoorPositions();
+
+	if (FMath::IsNearlyEqual(DoorClosedAlpha, TargetAlpha, KINDA_SMALL_NUMBER))
+	{
+		DoorClosedAlpha = TargetAlpha;
+		ApplyDoorPositions();
+		SetActorTickEnabled(false);
+	}
+}
+
+void AATSteamTrapRoom::ApplyDoorPositions()
+{
+	const float ZOffset = (1.0f - DoorClosedAlpha) * OpenDoorOffsetZ;
+	const bool bDoorsBlocking = (DoorClosedAlpha >= 0.25f);
+	const bool bDoorsVisible = (DoorClosedAlpha > 0.02f);
 
 	if (EntryDoorMesh)
 	{
-		EntryDoorMesh->SetCollisionEnabled(bDoorsClosed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
-		EntryDoorMesh->SetVisibility(bDoorsClosed);
+		EntryDoorMesh->SetRelativeLocation(EntryDoorClosedRelLoc + FVector(0.0f, 0.0f, ZOffset));
+		EntryDoorMesh->SetCollisionEnabled(bDoorsBlocking ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		EntryDoorMesh->SetVisibility(bDoorsVisible);
 	}
 
 	if (ExitDoorMesh)
 	{
-		ExitDoorMesh->SetCollisionEnabled(bDoorsClosed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
-		ExitDoorMesh->SetVisibility(bDoorsClosed);
+		ExitDoorMesh->SetRelativeLocation(ExitDoorClosedRelLoc + FVector(0.0f, 0.0f, ZOffset));
+		ExitDoorMesh->SetCollisionEnabled(bDoorsBlocking ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		ExitDoorMesh->SetVisibility(bDoorsVisible);
+	}
+}
+
+void AATSteamTrapRoom::RefreshTrapVisuals()
+{
+	const bool bDoorsClosed = (TrapState == EATSteamTrapState::Active);
+
+	if (!bBeginPlayInitialized)
+	{
+		if (EntryDoorMesh)
+		{
+			EntryDoorMesh->SetCollisionEnabled(bDoorsClosed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+			EntryDoorMesh->SetVisibility(bDoorsClosed);
+		}
+
+		if (ExitDoorMesh)
+		{
+			ExitDoorMesh->SetCollisionEnabled(bDoorsClosed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+			ExitDoorMesh->SetVisibility(bDoorsClosed);
+		}
+	}
+	else
+	{
+		SetActorTickEnabled(true);
 	}
 
 	if (ChamberCodeText)

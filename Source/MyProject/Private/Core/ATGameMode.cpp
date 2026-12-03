@@ -335,10 +335,10 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 	AATGameState* ATGS = World->GetGameState<AATGameState>();
 	const EATPlayerRole PlayerRole = FallenPlayer->GetPlayerRole();
 
-	if (PlayerRole == EATPlayerRole::Eiren && ATGS && ATGS->HasActiveCheckpoint())
+	if (ATGS && ATGS->HasCheckpointForRole(PlayerRole))
 	{
-		TargetLoc = ATGS->GetActiveCheckpointLocation();
-		TargetRot = ATGS->GetActiveCheckpointRotation();
+		TargetLoc = ATGS->GetCheckpointLocationForRole(PlayerRole);
+		TargetRot = ATGS->GetCheckpointRotationForRole(PlayerRole);
 	}
 	else
 	{

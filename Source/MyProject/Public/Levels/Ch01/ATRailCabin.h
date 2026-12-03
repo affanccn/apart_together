@@ -32,6 +32,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Cabin")
 	bool IsCabinMoving() const { return bIsMoving; }
 
+	/** Returns true if Pawn is within boarding distance and vertical slice of this cabin's floor. */
+	bool IsPawnNearCabinBoardingZone(const APawn* Pawn, float MaxDistance2D = 340.0f) const;
+
+	/** Server-only helper that safely places a lever-pulling rider inside the cabin floor bounds before departure. */
+	void PullRiderOntoCabinFloorAuthority(APawn* RiderPawn);
+
 protected:
 	UFUNCTION()
 	void OnRep_MovementState();

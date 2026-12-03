@@ -49,6 +49,10 @@ void AATGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AATGameState, CurrentCheckpointTag);
 	DOREPLIFETIME(AATGameState, CurrentCheckpointLocation);
 	DOREPLIFETIME(AATGameState, CurrentCheckpointRotation);
+	DOREPLIFETIME(AATGameState, bHasKaelCheckpoint);
+	DOREPLIFETIME(AATGameState, KaelCheckpointTag);
+	DOREPLIFETIME(AATGameState, KaelCheckpointLocation);
+	DOREPLIFETIME(AATGameState, KaelCheckpointRotation);
 }
 
 void AATGameState::SetChapter1Stage(EATChapter1Stage NewStage)
@@ -515,15 +519,50 @@ void AATGameState::PlayCh04PactLine2()
 
 void AATGameState::SetCheckpointAuthority(FName InTag, const FVector& InLocation, const FRotator& InRotation)
 {
+	SetCheckpointForRoleAuthority(EATPlayerRole::Eiren, InTag, InLocation, InRotation);
+}
+
+void AATGameState::SetCheckpointForRoleAuthority(EATPlayerRole InRole, FName InTag, const FVector& InLocation, const FRotator& InRotation)
+{
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	bHasActiveCheckpoint = true;
-	CurrentCheckpointTag = InTag;
-	CurrentCheckpointLocation = InLocation;
-	CurrentCheckpointRotation = InRotation;
+	if (InRole == EATPlayerRole::Eiren || InRole == EATPlayerRole::None)
+	{
+		bHasActiveCheckpoint = true;
+		CurrentCheckpointTag = InTag;
+		CurrentCheckpointLocation = InLocation;
+		CurrentCheckpointRotation = InRotation;
+	}
+
+	if (InRole == EATPlayerRole::Kael || InRole == EATPlayerRole::None)
+	{
+		bHasKaelCheckpoint = true;
+		KaelCheckpointTag = InTag;
+		KaelCheckpointLocation = InLocation;
+		KaelCheckpointRotation = InRotation;
+	}
+}
+
+bool AATGameState::HasCheckpointForRole(EATPlayerRole InRole) const
+{
+	if (InRole == EATPlayerRole::Kael)
+	{
+		return bHasKaelCheckpoint;
+	}
+	return bHasActiveCheckpoint;
+}
+
+FVector AATGameState::GetCheckpointLocationForRole(EATPlayerRole InRole) const
+{
+	return (InRole == EATPlayerRole::Kael) ? KaelCheckpointLocation : CurrentCheckpointLocation;
+}
+
+FRotator AATGameState::GetCheckpointRotationForRole(EATPlayerRole InRole) const
+{
+	return (InRole == EATPlayerRole::Kael) ? KaelCheckpointRotation : CurrentCheckpointRotation;
 }
 
 void AATGameState::OnRep_Chapter1Stage()

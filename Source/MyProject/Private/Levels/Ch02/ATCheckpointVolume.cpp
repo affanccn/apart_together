@@ -50,6 +50,7 @@ void AATCheckpointVolume::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedC
 	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
 	{
 		const FTransform RespawnXform = RespawnPoint ? RespawnPoint->GetComponentTransform() : GetActorTransform();
-		GS->SetCheckpointAuthority(CheckpointTag, RespawnXform.GetLocation(), RespawnXform.Rotator());
+		const EATPlayerRole ResolvedRole = (TriggerRole != EATPlayerRole::None) ? TriggerRole : PlayerCharacter->GetPlayerRole();
+		GS->SetCheckpointForRoleAuthority(ResolvedRole, CheckpointTag, RespawnXform.GetLocation(), RespawnXform.Rotator());
 	}
 }

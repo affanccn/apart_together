@@ -95,6 +95,15 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
 	void SetCheckpointAuthority(FName InTag, const FVector& InLocation, const FRotator& InRotation);
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	void SetCheckpointForRoleAuthority(EATPlayerRole InRole, FName InTag, const FVector& InLocation, const FRotator& InRotation);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
+	bool HasCheckpointForRole(EATPlayerRole InRole) const;
+
+	FVector GetCheckpointLocationForRole(EATPlayerRole InRole) const;
+	FRotator GetCheckpointRotationForRole(EATPlayerRole InRole) const;
+
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
 	bool HasActiveCheckpoint() const { return bHasActiveCheckpoint; }
 
@@ -226,6 +235,18 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	FRotator CurrentCheckpointRotation = FRotator::ZeroRotator;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	bool bHasKaelCheckpoint = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	FName KaelCheckpointTag = NAME_None;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	FVector KaelCheckpointLocation = FVector::ZeroVector;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	FRotator KaelCheckpointRotation = FRotator::ZeroRotator;
 
 private:
 	bool bCh04KaelTapeHeard = false;

@@ -55,8 +55,12 @@ void AATFakeExitDoor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UWorld* World = GetWorld())
 	{
-		World->GetTimerManager().ClearTimer(RejectTimerHandle);
+		for (TPair<TWeakObjectPtr<AATPlayerBase>, FTimerHandle>& Pair : PendingRespawns)
+		{
+			World->GetTimerManager().ClearTimer(Pair.Value);
+		}
 	}
+	PendingRespawns.Empty();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -70,6 +74,12 @@ void AATFakeExitDoor::OnTrapBeginOverlap(UPrimitiveComponent* OverlappedComponen
 
 	AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(OtherActor);
 	if (!PlayerCharacter)
+	{
+		return;
+	}
+
+	const TWeakObjectPtr<AATPlayerBase> WeakPlayer(PlayerCharacter);
+	if (PendingRespawns.Contains(WeakPlayer))
 	{
 		return;
 	}
@@ -88,27 +98,31 @@ void AATFakeExitDoor::OnTrapBeginOverlap(UPrimitiveComponent* OverlappedComponen
 			4.5f);
 	}
 
-	PendingPawn = PlayerCharacter;
 	if (World)
 	{
-		World->GetTimerManager().ClearTimer(RejectTimerHandle);
-		World->GetTimerManager().SetTimer(RejectTimerHandle, this, &AATFakeExitDoor::ExecuteRejectionRespawn, 0.45f, false);
+		FTimerHandle& PlayerTimer = PendingRespawns.FindOrAdd(WeakPlayer);
+		World->GetTimerManager().SetTimer(
+			PlayerTimer,
+			FTimerDelegate::CreateUObject(this, &AATFakeExitDoor::ExecuteRejectionRespawnForPlayer, WeakPlayer),
+			0.45f,
+			false);
 	}
 }
 
-void AATFakeExitDoor::ExecuteRejectionRespawn()
+void AATFakeExitDoor::ExecuteRejectionRespawnForPlayer(TWeakObjectPtr<AATPlayerBase> WeakPlayer)
 {
+	PendingRespawns.Remove(WeakPlayer);
+
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	if (AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(PendingPawn.Get()))
+	if (AATPlayerBase* PlayerCharacter = WeakPlayer.Get())
 	{
 		if (AATGameMode* ATGM = GetWorld() ? GetWorld()->GetAuthGameMode<AATGameMode>() : nullptr)
 		{
 			ATGM->HandlePlayerFallRespawn(PlayerCharacter);
 		}
 	}
-	PendingPawn.Reset();
 }

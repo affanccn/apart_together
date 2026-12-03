@@ -37,6 +37,7 @@ public:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Labyrinth")
@@ -66,6 +67,7 @@ protected:
 	void OnRep_TrapState();
 
 	void RefreshTrapVisuals();
+	void ApplyDoorPositions();
 	void OnSurvivalTimerExpired();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
@@ -105,4 +107,10 @@ private:
 	TWeakObjectPtr<AATPlayerBase> TrappedEiren;
 	FTimerHandle SurvivalTimerHandle;
 	double NextValveAttemptServerTime = -1.0;
+
+	bool bBeginPlayInitialized = false;
+	FVector EntryDoorClosedRelLoc = FVector(-190.0f, 0.0f, 120.0f);
+	FVector ExitDoorClosedRelLoc = FVector(190.0f, 0.0f, 120.0f);
+	float DoorClosedAlpha = 0.0f;
+	static constexpr float OpenDoorOffsetZ = 240.0f;
 };

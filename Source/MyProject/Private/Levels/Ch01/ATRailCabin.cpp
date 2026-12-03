@@ -144,6 +144,58 @@ void AATRailCabin::StartMovementAuthority(double AuthoritativeStartTime)
 	OnRep_MovementState();
 }
 
+bool AATRailCabin::IsPawnNearCabinBoardingZone(const APawn* Pawn, float MaxDistance2D) const
+{
+	if (!Pawn)
+	{
+		return false;
+	}
+
+	const FVector RefLoc = FloorMesh ? FloorMesh->GetComponentLocation() : GetActorLocation();
+	const FVector PawnLoc = Pawn->GetActorLocation();
+	const float Dist2D = FVector::Dist2D(PawnLoc, RefLoc);
+	const float DeltaZ = FMath::Abs(PawnLoc.Z - RefLoc.Z);
+	return Dist2D <= MaxDistance2D && DeltaZ <= 240.0f;
+}
+
+void AATRailCabin::PullRiderOntoCabinFloorAuthority(APawn* RiderPawn)
+{
+	if (!HasAuthority() || !RiderPawn || !FloorMesh)
+	{
+		return;
+	}
+
+	FloorMesh->UpdateComponentToWorld();
+	const FBox FloorBox = FloorMesh->Bounds.GetBox();
+	if (!FloorBox.IsValid)
+	{
+		return;
+	}
+
+	const FVector RiderLoc = RiderPawn->GetActorLocation();
+	const FBox InnerSafeBox(
+		FVector(FloorBox.Min.X + 35.0f, FloorBox.Min.Y + 35.0f, FloorBox.Min.Z - 50.0f),
+		FVector(FloorBox.Max.X - 35.0f, FloorBox.Max.Y - 35.0f, FloorBox.Max.Z + 220.0f));
+
+	if (InnerSafeBox.IsInsideOrOn(RiderLoc))
+	{
+		return;
+	}
+
+	float CapsuleHalfHeight = 96.0f;
+	if (const ACharacter* Char = Cast<ACharacter>(RiderPawn))
+	{
+		if (const UCapsuleComponent* Cap = Char->GetCapsuleComponent())
+		{
+			CapsuleHalfHeight = Cap->GetScaledCapsuleHalfHeight();
+		}
+	}
+
+	const FVector Center = FloorBox.GetCenter();
+	const FVector SafeDest(Center.X, Center.Y, FloorBox.Max.Z + CapsuleHalfHeight + 4.0f);
+	RiderPawn->TeleportTo(SafeDest, RiderPawn->GetActorRotation(), false, true);
+}
+
 void AATRailCabin::OnRep_MovementState()
 {
 	SetActorTickEnabled(bIsMoving && !bReachedDestination);
@@ -245,6 +297,15 @@ void AATRailCabin::Tick(float DeltaTime)
 			{
 				FVector NewPlayerLoc = Player->GetActorLocation() + Delta;
 				NewPlayerLoc.Z = FMath::Max(NewPlayerLoc.Z, NewFloorBox.Max.Z + CapsuleHalfHeight + 2.0f);
+				const float EdgeMargin = 28.0f;
+				if (NewFloorBox.Max.X - NewFloorBox.Min.X > EdgeMargin * 2.0f)
+				{
+					NewPlayerLoc.X = FMath::Clamp(NewPlayerLoc.X, NewFloorBox.Min.X + EdgeMargin, NewFloorBox.Max.X - EdgeMargin);
+				}
+				if (NewFloorBox.Max.Y - NewFloorBox.Min.Y > EdgeMargin * 2.0f)
+				{
+					NewPlayerLoc.Y = FMath::Clamp(NewPlayerLoc.Y, NewFloorBox.Min.Y + EdgeMargin, NewFloorBox.Max.Y - EdgeMargin);
+				}
 				Player->SetActorLocation(NewPlayerLoc, false, nullptr, ETeleportType::TeleportPhysics);
 
 				if (CMC)
@@ -261,7 +322,17 @@ void AATRailCabin::Tick(float DeltaTime)
 			}
 			else if (Delta.Z <= 0.0f && CMC && CMC->GetMovementBaseObject() != FloorMesh.Get() && CMC->Velocity.Z <= 5.0f)
 			{
-				Player->SetActorLocation(Player->GetActorLocation() + Delta, false, nullptr, ETeleportType::TeleportPhysics);
+				FVector NewPlayerLoc = Player->GetActorLocation() + Delta;
+				const float EdgeMargin = 28.0f;
+				if (NewFloorBox.Max.X - NewFloorBox.Min.X > EdgeMargin * 2.0f)
+				{
+					NewPlayerLoc.X = FMath::Clamp(NewPlayerLoc.X, NewFloorBox.Min.X + EdgeMargin, NewFloorBox.Max.X - EdgeMargin);
+				}
+				if (NewFloorBox.Max.Y - NewFloorBox.Min.Y > EdgeMargin * 2.0f)
+				{
+					NewPlayerLoc.Y = FMath::Clamp(NewPlayerLoc.Y, NewFloorBox.Min.Y + EdgeMargin, NewFloorBox.Max.Y - EdgeMargin);
+				}
+				Player->SetActorLocation(NewPlayerLoc, false, nullptr, ETeleportType::TeleportPhysics);
 			}
 		}
 	}

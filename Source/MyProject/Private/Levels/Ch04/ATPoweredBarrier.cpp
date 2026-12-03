@@ -1,12 +1,14 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Levels/Ch04/ATPoweredBarrier.h"
+#include "Characters/ATPlayerBase.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/ATGameState.h"
 #include "Core/ATPlayerController.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
@@ -95,6 +97,45 @@ void AATPoweredBarrier::ApplyPowerState(EATPowerAllocation Allocation, bool bPla
 	if (BarrierMesh)
 	{
 		const bool bBlocking = bSolidWhenPowered ? bIsPowered : !bIsPowered;
+		if (!bWasBlocking && bBlocking && HasAuthority())
+		{
+			if (UWorld* World = GetWorld(); World && World->IsGameWorld())
+			{
+				BarrierMesh->UpdateComponentToWorld();
+				const FBox BarrierBox = BarrierMesh->Bounds.GetBox();
+				if (BarrierBox.IsValid)
+				{
+					const FBox ExpandedBox = BarrierBox.ExpandBy(FVector(45.0f, 45.0f, 40.0f));
+					const FVector BoxCenter = BarrierBox.GetCenter();
+					const FVector BoxExtent = BarrierBox.GetExtent();
+					for (TActorIterator<AATPlayerBase> It(World); It; ++It)
+					{
+						AATPlayerBase* Player = *It;
+						if (!Player)
+						{
+							continue;
+						}
+						const FVector PlayerLoc = Player->GetActorLocation();
+						if (ExpandedBox.IsInsideOrOn(PlayerLoc))
+						{
+							FVector SafeLoc = PlayerLoc;
+							if (BoxExtent.X <= BoxExtent.Y)
+							{
+								const float Sign = (PlayerLoc.X >= BoxCenter.X) ? 1.0f : -1.0f;
+								SafeLoc.X = BoxCenter.X + Sign * (BoxExtent.X + 60.0f);
+							}
+							else
+							{
+								const float Sign = (PlayerLoc.Y >= BoxCenter.Y) ? 1.0f : -1.0f;
+								SafeLoc.Y = BoxCenter.Y + Sign * (BoxExtent.Y + 60.0f);
+							}
+							Player->TeleportTo(SafeLoc, Player->GetActorRotation(), false, true);
+						}
+					}
+				}
+			}
+		}
+		bWasBlocking = bBlocking;
 		BarrierMesh->SetCollisionEnabled(bBlocking ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 		BarrierMesh->SetVisibility(bBlocking);
 	}

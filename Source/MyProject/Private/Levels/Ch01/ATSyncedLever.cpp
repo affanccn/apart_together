@@ -113,6 +113,55 @@ void AATSyncedLever::Interact_Implementation(APawn* InstigatorPawn)
 			}
 		}
 
+		auto FindClosestBoardingCabin = [&AllCabins](const APawn* Rider) -> AATRailCabin*
+		{
+			AATRailCabin* Best = nullptr;
+			float BestDistSq = FLT_MAX;
+			if (!Rider)
+			{
+				return nullptr;
+			}
+			for (AATRailCabin* Cabin : AllCabins)
+			{
+				if (Cabin && Cabin->IsPawnNearCabinBoardingZone(Rider))
+				{
+					const float DistSq = FVector::DistSquared2D(Rider->GetActorLocation(), Cabin->GetActorLocation());
+					if (DistSq < BestDistSq)
+					{
+						BestDistSq = DistSq;
+						Best = Cabin;
+					}
+				}
+			}
+			return Best;
+		};
+
+		APawn* PartnerPawn = PartnerLever->PullingPawn.Get();
+		AATRailCabin* InstigatorCabin = FindClosestBoardingCabin(InstigatorPawn);
+		AATRailCabin* PartnerCabin = FindClosestBoardingCabin(PartnerPawn);
+		if (!AllCabins.IsEmpty() && (!InstigatorCabin || !PartnerCabin))
+		{
+			PartnerLever->ResetAfterResistanceTimeout();
+			ResetAfterResistanceTimeout();
+			if (AATGameState* GS = World->GetGameState<AATGameState>())
+			{
+				GS->Multicast_BroadcastDialogue(
+					FText::FromString(TEXT("KAB\u0130N")),
+					FText::FromString(TEXT("\u00d6nce her iki oyuncu da kabin platformuna yakla\u015fmal\u0131.")),
+					3.0f);
+			}
+			return;
+		}
+
+		if (InstigatorCabin)
+		{
+			InstigatorCabin->PullRiderOntoCabinFloorAuthority(InstigatorPawn);
+		}
+		if (PartnerCabin)
+		{
+			PartnerCabin->PullRiderOntoCabinFloorAuthority(PartnerPawn);
+		}
+
 		PartnerLever->CompleteSynchronizedPullAuthority();
 		CompleteSynchronizedPullAuthority();
 

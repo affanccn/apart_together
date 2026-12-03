@@ -36,6 +36,7 @@ protected:
 	void TryBindGameState();
 
 	bool bBoundToGameState = false;
+	bool bWasBlocking = false;
 	FTimerHandle BindRetryTimerHandle;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")

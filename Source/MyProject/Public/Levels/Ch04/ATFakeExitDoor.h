@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "ATFakeExitDoor.generated.h"
 
+class AATPlayerBase;
 class UBoxComponent;
 class UPrimitiveComponent;
 class USceneComponent;
@@ -33,7 +34,7 @@ protected:
 	void OnTrapBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 		UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
-	void ExecuteRejectionRespawn();
+	void ExecuteRejectionRespawnForPlayer(TWeakObjectPtr<AATPlayerBase> WeakPlayer);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")
 	TObjectPtr<USceneComponent> SceneRoot;
@@ -51,6 +52,5 @@ protected:
 	TObjectPtr<USoundBase> RejectSound;
 
 private:
-	TWeakObjectPtr<APawn> PendingPawn;
-	FTimerHandle RejectTimerHandle;
+	TMap<TWeakObjectPtr<AATPlayerBase>, FTimerHandle> PendingRespawns;
 };
