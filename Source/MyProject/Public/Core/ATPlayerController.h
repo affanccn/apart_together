@@ -185,10 +185,5 @@ private:
 	FTimerHandle InitUITimerHandle;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UAudioComponent> AmbientAudioComponent;
-
-	FString ActiveAmbientMapName;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UATCinematicUIWidget> CinematicUIWidget;
 };

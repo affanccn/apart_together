@@ -8,6 +8,7 @@
 #include "Core/ATGameMode.h"
 #include "Core/ATGameState.h"
 #include "Core/ATSaveGame.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -20,6 +21,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "MyProject.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "Systems/Interaction/ATInteractionComponent.h"
 #include "Systems/Notebook/ATNotebookComponent.h"
 #include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
@@ -85,6 +87,13 @@ void AATPlayerController::BeginPlay()
 	SetInputMode(FInputModeGameOnly());
 	SetShowMouseCursor(false);
 	BindActivePawnComponents(GetPawn());
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
+		{
+			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalAmbientVolume);
+		}
+	}
 	StartChapterAmbientAudio();
 	ApplyMasterVolume(GlobalMasterVolume);
 
@@ -96,12 +105,6 @@ void AATPlayerController::BeginPlay()
 
 void AATPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (AmbientAudioComponent)
-	{
-		AmbientAudioComponent->Stop();
-		AmbientAudioComponent->DestroyComponent();
-		AmbientAudioComponent = nullptr;
-	}
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(InitUITimerHandle);
@@ -673,56 +676,17 @@ void AATPlayerController::StartChapterAmbientAudio()
 		return;
 	}
 
-	const UWorld* World = GetWorld();
-	const FString MapName = World ? World->GetMapName() : FString();
-	const TCHAR* CuePath = TEXT("/Game/Free_Sounds_Pack/cue/Ambient_Wind_Loop_1_Cue.Ambient_Wind_Loop_1_Cue");
-	float BaseVol = 0.16f;
-
-	if (MapName.Contains(TEXT("Ch02")))
+	if (UGameInstance* GI = GetGameInstance())
 	{
-		CuePath = TEXT("/Game/Free_Sounds_Pack/cue/Fire_Burning_Loop_2_Cue.Fire_Burning_Loop_2_Cue");
-		BaseVol = 0.14f;
-	}
-	else if (MapName.Contains(TEXT("Ch03")))
-	{
-		CuePath = TEXT("/Game/Free_Sounds_Pack/cue/Underwater_01_Cue.Underwater_01_Cue");
-		BaseVol = 0.13f;
-	}
-
-	if (USoundBase* AmbientSound = LoadObject<USoundBase>(nullptr, CuePath))
-	{
-		AmbientAudioComponent = UGameplayStatics::SpawnSound2D(this, AmbientSound, BaseVol * GlobalMasterVolume);
-		if (AmbientAudioComponent)
+		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
 		{
-			AmbientAudioComponent->bAutoDestroy = false;
-			AmbientAudioComponent->bIsUISound = true;
-			ActiveAmbientMapName = MapName;
+			AudioSub->SyncChapterAudioForWorld(GetWorld());
 		}
 	}
 }
 
 void AATPlayerController::RefreshChapterAmbientAudio()
 {
-	if (!IsLocalController())
-	{
-		return;
-	}
-
-	const UWorld* World = GetWorld();
-	const FString CurrentMap = World ? World->GetMapName() : FString();
-	if (AmbientAudioComponent && AmbientAudioComponent->IsPlaying() && ActiveAmbientMapName == CurrentMap)
-	{
-		return;
-	}
-
-	if (AmbientAudioComponent)
-	{
-		AmbientAudioComponent->Stop();
-		AmbientAudioComponent->DestroyComponent();
-		AmbientAudioComponent = nullptr;
-	}
-	ActiveAmbientMapName.Reset();
-
 	StartChapterAmbientAudio();
 }
 
@@ -824,6 +788,13 @@ void AATPlayerController::ApplyMasterVolume(float NewVolume)
 			AudioDev->SetTransientPrimaryVolume(GlobalMasterVolume);
 		}
 	}
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
+		{
+			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalAmbientVolume);
+		}
+	}
 	SaveProfileToDisk();
 }
 
@@ -916,6 +887,14 @@ void AATPlayerController::QuitGameRequested()
 
 void AATPlayerController::SetGameplayPaused(bool bPause)
 {
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
+		{
+			AudioSub->SetPausedDucking(bPause);
+		}
+	}
+
 	if (const UWorld* World = GetWorld())
 	{
 		if (World->GetNetMode() == NM_Standalone)
