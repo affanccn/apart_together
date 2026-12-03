@@ -89,8 +89,12 @@ void AATPlayerController::BeginPlay()
 		}
 	}
 
-	SetInputMode(FInputModeGameOnly());
-	SetShowMouseCursor(false);
+	if (!IsGameplayInputBlockedByOverlay())
+	{
+		SetGameplayInputSuppressed(false);
+		SetInputMode(FInputModeGameOnly());
+		SetShowMouseCursor(false);
+	}
 	BindActivePawnComponents(GetPawn());
 	if (UGameInstance* GI = GetGameInstance())
 	{
@@ -158,8 +162,8 @@ void AATPlayerController::InitializeCinematicUI()
 	CinematicUIWidget = CreateWidget<UATCinematicUIWidget>(this, UATCinematicUIWidget::StaticClass());
 	if (CinematicUIWidget)
 	{
-		CinematicUIWidget->InitializeForController(this);
 		CinematicUIWidget->AddToPlayerScreen(500);
+		CinematicUIWidget->InitializeForController(this);
 		RefreshActivePawnUI();
 	}
 }
@@ -1253,8 +1257,16 @@ void AATPlayerController::SetGameplayInputSuppressed(bool bSuppress)
 	}
 
 	bGameplayInputSuppressed = bSuppress;
-	SetIgnoreMoveInput(bSuppress);
-	SetIgnoreLookInput(bSuppress);
+	if (bSuppress)
+	{
+		SetIgnoreMoveInput(true);
+		SetIgnoreLookInput(true);
+	}
+	else
+	{
+		ResetIgnoreMoveInput();
+		ResetIgnoreLookInput();
+	}
 
 	if (bSuppress)
 	{

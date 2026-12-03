@@ -1720,6 +1720,11 @@ void UATCinematicUIWidget::NativeConstruct()
 	RefreshSettingsDisplay();
 	RefreshSubtitleStyle();
 
+	if (bMainMenuVisible && MainMenuOverlayRoot.IsValid())
+	{
+		OpenMainMenu();
+	}
+
 	if (!bHoverAudioInitialized && !HasAnyFlags(RF_ClassDefaultObject))
 	{
 		if (USoundBase* HoverCue = UATAudioSubsystem::GetOrLoadSoundCached(this, TEXT("/Game/Free_Sounds_Pack/cue/Interface_1-1_Cue.Interface_1-1_Cue")))
@@ -3519,6 +3524,10 @@ void UATCinematicUIWidget::UpdateInputModeForOverlays()
 	{
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(false);
+		if (FSlateApplication::IsInitialized())
+		{
+			FSlateApplication::Get().SetAllUserFocusToGameViewport();
+		}
 	}
 }
 
