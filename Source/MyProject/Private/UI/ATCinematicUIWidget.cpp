@@ -5,6 +5,7 @@
 #include "Brushes/SlateColorBrush.h"
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Characters/ATPlayerBase.h"
+#include "Core/ATGameInstance.h"
 #include "Core/ATGameState.h"
 #include "Core/ATPlayerController.h"
 #include "Engine/Texture2D.h"
@@ -118,6 +119,7 @@ void UATCinematicUIWidget::InitBrushesAndStyles()
 		.SetNormal(FSlateRoundedBoxBrush(FLinearColor(0.05f, 0.06f, 0.08f, 0.90f), 2.0f, ATCinematicPalette::BrassGold, 1.2f))
 		.SetHovered(FSlateRoundedBoxBrush(FLinearColor(0.16f, 0.13f, 0.07f, 0.96f), 2.0f, ATCinematicPalette::KaelAccent, 1.5f))
 		.SetPressed(FSlateRoundedBoxBrush(FLinearColor(0.24f, 0.19f, 0.09f, 1.0f), 2.0f, ATCinematicPalette::WarmIvory, 1.5f))
+		.SetDisabled(FSlateRoundedBoxBrush(FLinearColor(0.03f, 0.035f, 0.045f, 0.55f), 2.0f, FLinearColor(0.35f, 0.28f, 0.16f, 0.30f), 1.0f))
 		.SetNormalPadding(FMargin(24.0f, 11.0f))
 		.SetPressedPadding(FMargin(24.0f, 12.0f, 24.0f, 10.0f));
 
@@ -386,7 +388,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 				.ColorAndOpacity(FLinearColor(0.86f, 0.84f, 0.78f, 0.50f))
 				.ShadowOffset(FVector2D(1.0f, 1.0f))
 				.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.75f))
-				.Text(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [J] G\u00fcnl\u00fck   \u00b7   [F] Fener")))
+				.Text(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab / J] G\u00fcnl\u00fck   \u00b7   [F] Fener")))
 			]
 		]
 
@@ -587,7 +589,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 									SNew(STextBlock)
 									.Font(MakeATFont("Regular", 9.5f, 40))
 									.ColorAndOpacity(ATCinematicPalette::SepiaMuted)
-									.Text(FText::FromString(TEXT("[J / ESC] G\u00fcnl\u00fc\u011f\u00fc Kapat")))
+									.Text(FText::FromString(TEXT("[Tab / J / ESC] G\u00fcnl\u00fc\u011f\u00fc Kapat")))
 								]
 							]
 						]
@@ -1141,7 +1143,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 				.PadRight(false)
 				.PadBottom(false)
 				[
-					SNew(SBox)
+					SAssignNew(MainMenuColumnBox, SBox)
 					.WidthOverride(440.0f)
 				[
 					SNew(SBorder)
@@ -1323,6 +1325,16 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 								]
 								+ SVerticalBox::Slot()
 								.AutoHeight()
+								.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
+								[
+									SAssignNew(CoopStatusBannerText, STextBlock)
+									.Font(MakeATFont("Bold", 9.5f, 40))
+									.ColorAndOpacity(ATCinematicPalette::CoreAccent)
+									.AutoWrapText(true)
+									.Visibility(EVisibility::Collapsed)
+								]
+								+ SVerticalBox::Slot()
+								.AutoHeight()
 								[
 									SNew(SButton)
 									.ButtonStyle(&BrassOutlineButtonStyle)
@@ -1349,31 +1361,31 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 								[
 									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
 									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 1))
-									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("I  \u00b7  UYANI\u015e"))) ]
+									[ SAssignNew(ChapterSelectTitleTexts[0], STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("I  \u00b7  UYANI\u015e"))) ]
 								]
 								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
 								[
 									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
 									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 2))
-									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("II  \u00b7  D\u0130\u015eL\u0130 SALONU"))) ]
+									[ SAssignNew(ChapterSelectTitleTexts[1], STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("II  \u00b7  D\u0130\u015eL\u0130 SALONU"))) ]
 								]
 								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
 								[
 									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
 									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 3))
-									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("III  \u00b7  SESLER LAB\u0130RENT\u0130"))) ]
+									[ SAssignNew(ChapterSelectTitleTexts[2], STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("III  \u00b7  SESLER LAB\u0130RENT\u0130"))) ]
 								]
 								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
 								[
 									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
 									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 4))
-									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("IV  \u00b7  AYIRAN MAK\u0130NE"))) ]
+									[ SAssignNew(ChapterSelectTitleTexts[3], STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("IV  \u00b7  AYIRAN MAK\u0130NE"))) ]
 								]
 								+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 								[
 									SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
 									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleChapterSelectClicked, 5))
-									[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("V  \u00b7  SON AKTARIM"))) ]
+									[ SAssignNew(ChapterSelectTitleTexts[4], STextBlock).Font(MakeATFont("Bold", 11.0f, 140)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("V  \u00b7  SON AKTARIM"))) ]
 								]
 								+ SVerticalBox::Slot().AutoHeight()
 								[
@@ -1390,19 +1402,24 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 		]
 
 		// ============================================================
-		// 11. SHARED LIVE SETTINGS PANEL (SENSITIVITY / AUDIO MIX / GFX)
+		// 11. SHARED LIVE SETTINGS PANEL (SENSITIVITY / AUDIO MIX / GFX / ACCESSIBILITY)
 		// ============================================================
 		+ SOverlay::Slot()
-		.HAlign(HAlign_Center)
-		.VAlign(VAlign_Center)
+		.HAlign(HAlign_Fill)
+		.VAlign(VAlign_Fill)
 		[
 			SAssignNew(SettingsOverlayRoot, SBorder)
-			.BorderImage(&ObsidianCardBrush)
-			.Padding(FMargin(32.0f, 24.0f))
+			.BorderImage(&DimScrimBrush)
+			.HAlign(HAlign_Center)
+			.VAlign(VAlign_Center)
 			.Visibility(EVisibility::Collapsed)
 			[
-				SNew(SBox)
-				.WidthOverride(490.0f)
+				SNew(SBorder)
+				.BorderImage(&ObsidianCardBrush)
+				.Padding(FMargin(28.0f, 20.0f))
+				[
+					SNew(SBox)
+					.WidthOverride(520.0f)
 				[
 					SNew(SVerticalBox)
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -1587,34 +1604,66 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
 						]
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f, 0.0f, 8.0f))
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f, 0.0f, 6.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.0f)
-						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.5f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Grafik Kalitesi"))) ]
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Grafik Kalitesi"))) ]
 						+ SHorizontalBox::Slot().AutoWidth()
-						[ SAssignNew(GfxPresetText, STextBlock).Font(MakeATFont("Bold", 11.0f, 60)).ColorAndOpacity(ATCinematicPalette::EirenAccent).Text(FText::FromString(TEXT("ORTA (RTX 3050)"))) ]
+						[ SAssignNew(GfxPresetText, STextBlock).Font(MakeATFont("Bold", 10.5f, 60)).ColorAndOpacity(ATCinematicPalette::EirenAccent).Text(FText::FromString(TEXT("ORTA (\u00d6NER\u0130LEN)"))) ]
 					]
-					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 20.0f))
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 					[
 						SNew(SHorizontalBox)
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
 						[
 							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
 							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectGraphicsPresetClicked, 0))
-							[ SNew(STextBlock).Font(MakeATFont("Bold", 10.0f, 100)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("D\u00dc\u015e\u00dcK"))) ]
+							[ SAssignNew(GfxLowText, STextBlock).Font(MakeATFont("Bold", 9.5f, 100)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("D\u00dc\u015e\u00dcK"))) ]
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
 						[
 							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
 							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectGraphicsPresetClicked, 1))
-							[ SNew(STextBlock).Font(MakeATFont("Bold", 10.0f, 100)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("ORTA (3050)"))) ]
+							[ SAssignNew(GfxMedText, STextBlock).Font(MakeATFont("Bold", 9.5f, 100)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("ORTA"))) ]
 						]
 						+ SHorizontalBox::Slot().FillWidth(1.0f)
 						[
 							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
 							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectGraphicsPresetClicked, 2))
-							[ SNew(STextBlock).Font(MakeATFont("Bold", 10.0f, 100)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Y\u00dcKSEK"))) ]
+							[ SAssignNew(GfxHighText, STextBlock).Font(MakeATFont("Bold", 9.5f, 100)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Y\u00dcKSEK"))) ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 2.0f, 0.0f, 6.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleToggleReduceMotionClicked))
+							[ SAssignNew(ReduceMotionValueText, STextBlock).Font(MakeATFont("Bold", 9.0f, 60)).ColorAndOpacity(ATCinematicPalette::MutedSilver).Text(FText::FromString(TEXT("HAREKET AZALT: KAPALI"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleToggleInvertYClicked))
+							[ SAssignNew(InvertYValueText, STextBlock).Font(MakeATFont("Bold", 9.0f, 60)).ColorAndOpacity(ATCinematicPalette::MutedSilver).Text(FText::FromString(TEXT("Y-TERS: KAPALI"))) ]
+						]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 12.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleToggleWalkieModeClicked))
+							[ SAssignNew(WalkieModeValueText, STextBlock).Font(MakeATFont("Bold", 9.0f, 60)).ColorAndOpacity(ATCinematicPalette::MutedSilver).Text(FText::FromString(TEXT("TELS\u0130Z: BASILI TUT"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleToggleLargeSubtitlesClicked))
+							[ SAssignNew(LargeSubValueText, STextBlock).Font(MakeATFont("Bold", 9.0f, 60)).ColorAndOpacity(ATCinematicPalette::MutedSilver).Text(FText::FromString(TEXT("ALTYAZI: STANDART"))) ]
 						]
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
@@ -1623,6 +1672,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleCloseSettingsClicked))
 						[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 160)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("GER\u0130 D\u00d6N"))) ]
 					]
+				]
 				]
 			]
 		];
@@ -1664,10 +1714,34 @@ void UATCinematicUIWidget::NativeConstruct()
 	TryBindGameState();
 	RefreshRoleMedallion();
 	RefreshSettingsDisplay();
+	RefreshSubtitleStyle();
+
+	if (UWorld* World = GetWorld())
+	{
+		if (UATGameInstance* GI = Cast<UATGameInstance>(World->GetGameInstance()))
+		{
+			NetworkErrorDelegateHandle = GI->OnNetworkErrorMessage().AddUObject(this, &UATCinematicUIWidget::HandleNetworkErrorMessage);
+			if (!GI->GetLastNetworkErrorMessage().IsEmpty())
+			{
+				HandleNetworkErrorMessage(GI->GetLastNetworkErrorMessage());
+			}
+		}
+	}
 }
 
 void UATCinematicUIWidget::NativeDestruct()
 {
+	if (NetworkErrorDelegateHandle.IsValid())
+	{
+		if (const UWorld* World = GetWorld())
+		{
+			if (UATGameInstance* GI = Cast<UATGameInstance>(World->GetGameInstance()))
+			{
+				GI->OnNetworkErrorMessage().Remove(NetworkErrorDelegateHandle);
+			}
+		}
+		NetworkErrorDelegateHandle.Reset();
+	}
 	if (UWorld* World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(BindGameStateTimerHandle);
@@ -1748,10 +1822,16 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	CreditsMenuButton.Reset();
 	MainMenuOverlayRoot.Reset();
 	MainMenuBackdropImage.Reset();
+	MainMenuColumnBox.Reset();
 	MainMenuNavBox.Reset();
 	MainMenuPrimaryButton.Reset();
 	MainMenuCoopBox.Reset();
+	CoopStatusBannerText.Reset();
 	MainMenuChaptersBox.Reset();
+	for (TSharedPtr<STextBlock>& TextPtr : ChapterSelectTitleTexts)
+	{
+		TextPtr.Reset();
+	}
 	CoopIPTextBox.Reset();
 	PauseMenuOverlayRoot.Reset();
 	PausePrimaryButton.Reset();
@@ -1768,6 +1848,15 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	AmbientVolValueText.Reset();
 	AmbientVolProgressBar.Reset();
 	GfxPresetText.Reset();
+	GfxLowText.Reset();
+	GfxMedText.Reset();
+	GfxHighText.Reset();
+	ReduceMotionValueText.Reset();
+	InvertYValueText.Reset();
+	WalkieModeValueText.Reset();
+	LargeSubValueText.Reset();
+	NotebookEntryButtons.Reset();
+	NotebookEntryTexts.Reset();
 
 	Super::ReleaseSlateResources(bReleaseChildren);
 }
@@ -1965,13 +2054,19 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		}
 	}
 
-	// 3. Smooth Subtitle Fade
+	// 3. Smooth Subtitle Fade + Queue Drain
 	if (SubtitleContainer.IsValid())
 	{
 		if (SubtitleTimeRemaining > 0.0f)
 		{
 			SubtitleTimeRemaining = FMath::Max(0.0f, SubtitleTimeRemaining - InDeltaTime);
 			SubtitleAlpha = FMath::Min(1.0f, SubtitleAlpha + InDeltaTime * 5.0f);
+		}
+		else if (!SubtitleQueue.IsEmpty())
+		{
+			const FATQueuedSubtitle NextSub = SubtitleQueue[0];
+			SubtitleQueue.RemoveAt(0);
+			DisplayDialogueImmediate(NextSub.SpeakerName, NextSub.DialogueLine, NextSub.Duration);
 		}
 		else
 		{
@@ -1986,6 +2081,7 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		else
 		{
 			SubtitleContainer->SetVisibility(EVisibility::Collapsed);
+			LastSubtitleKey.Reset();
 		}
 	}
 
@@ -2001,9 +2097,13 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 				RefreshRoleMedallion();
 			}
 
-			// 5. Tension Bar (Ledge Hang / Steam Trap) — update label FText only on state switch
+			// 5. Tension Bar (Ledge Hang / Steam Trap / Ch05 Overheat & Balance)
 			if (TensionContainer.IsValid() && TensionLabelText.IsValid() && TensionFillBar.IsValid())
 			{
+				const AATGameState* GS = BoundGameState.IsValid()
+					? BoundGameState.Get()
+					: (GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr);
+
 				if (ATPlayer->IsHangingOnLedge())
 				{
 					const float Ratio = FMath::Clamp(ATPlayer->GetLedgeRemainingRatio(), 0.0f, 1.0f);
@@ -2017,13 +2117,43 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 				}
 				else if (ATPlayer->IsInSteamTrap())
 				{
+					const float SteamRatio = FMath::Clamp(ATPlayer->GetSteamTrapRemainingRatio(), 0.0f, 1.0f);
 					if (LastTensionDisplayMode != 2)
 					{
 						LastTensionDisplayMode = 2;
 						TensionContainer->SetVisibility(EVisibility::HitTestInvisible);
-						TensionLabelText->SetText(FText::FromString(TEXT("BUHAR TUZA\u011eI AKT\u0130F   \u00b7   TAHL\u0130YE VANASINI BULUN")));
-						TensionFillBar->SetPercent(1.0f);
+						const bool bIsEiren = (ATPlayer->GetPlayerRole() == EATPlayerRole::Eiren);
+						TensionLabelText->SetText(FText::FromString(bIsEiren
+							? TEXT("BUHAR TUZA\u011eI AKT\u0130F   \u00b7   B\u00d6LME KODUNU KAEL'E \u0130LET")
+							: TEXT("BUHAR TUZA\u011eI AKT\u0130F   \u00b7   TAHL\u0130YE VANASINI BULUN")));
 					}
+					TensionFillBar->SetPercent(SteamRatio);
+				}
+				else if (GS && GS->GetChapter5Stage() == EATChapter5Stage::FinalDecision)
+				{
+					const float RemSecs = GS->GetCh05RemainingOverheatSeconds();
+					const int32 RemInt = FMath::Max(0, FMath::CeilToInt(RemSecs));
+					const float BalFrac = FMath::Clamp(GS->GetCh05BalanceHoldProgress(), 0.0f, 1.0f);
+					const int32 BalPct = FMath::RoundToInt(BalFrac * 100.0f);
+					const int32 CombinedStateKey = 30000 + RemInt * 101 + BalPct;
+					if (LastTensionDisplayMode != CombinedStateKey)
+					{
+						LastTensionDisplayMode = CombinedStateKey;
+						TensionContainer->SetVisibility(EVisibility::HitTestInvisible);
+						if (BalPct > 0)
+						{
+							TensionLabelText->SetText(FText::FromString(FString::Printf(
+								TEXT("DENGE SENKRONU: %%%d   \u00b7   S\u00dcRE: %02d sn"),
+								BalPct, RemInt)));
+						}
+						else
+						{
+							TensionLabelText->SetText(FText::FromString(FString::Printf(
+								TEXT("\u00c7EK\u0130RDEK A\u015eIRI ISINMA: %02d sn"),
+								RemInt)));
+						}
+					}
+					TensionFillBar->SetPercent((BalPct > 0) ? BalFrac : FMath::Clamp(RemSecs / 90.0f, 0.0f, 1.0f));
 				}
 				else if (LastTensionDisplayMode != 0)
 				{
@@ -2129,9 +2259,9 @@ void UATCinematicUIWidget::RefreshRoleMedallion()
 		if (KeyLegendText.IsValid())
 		{
 #if !UE_BUILD_SHIPPING
-			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab] G\u00fcnl\u00fck   \u00b7   [F] Fener   \u00b7   [Q] Karakter   \u00b7   [P] Men\u00fc")));
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab / J] G\u00fcnl\u00fck   \u00b7   [F] Fener   \u00b7   [Q] Karakter   \u00b7   [P] Men\u00fc")));
 #else
-			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab] G\u00fcnl\u00fck   \u00b7   [F] Fener   \u00b7   [ESC] Men\u00fc")));
+			KeyLegendText->SetText(FText::FromString(TEXT("[E] Etkile\u015fim   \u00b7   [V] Telsiz   \u00b7   [Tab / J] G\u00fcnl\u00fck   \u00b7   [F] Fener   \u00b7   [ESC] Men\u00fc")));
 #endif
 		}
 	}
@@ -2295,6 +2425,8 @@ void UATCinematicUIWidget::RefreshNotebookEntriesUI()
 	}
 
 	NotebookListScroll->ClearChildren();
+	NotebookEntryButtons.Reset();
+	NotebookEntryTexts.Reset();
 
 	if (CachedEntries.IsEmpty())
 	{
@@ -2337,10 +2469,13 @@ void UATCinematicUIWidget::RefreshNotebookEntriesUI()
 			? FString::Printf(TEXT("Kay\u0131t #%d"), Index + 1)
 			: Entry.Title.ToString();
 
+		TSharedPtr<SButton> EntryBtn;
+		TSharedPtr<STextBlock> EntryTxt;
+
 		NotebookListScroll->AddSlot()
 		.Padding(FMargin(0.0f, 0.0f, 0.0f, 6.0f))
 		[
-			SNew(SButton)
+			SAssignNew(EntryBtn, SButton)
 			.ButtonStyle(bSelected ? &ParchmentEntrySelectedStyle : &ParchmentEntryButtonStyle)
 			.OnClicked(FOnClicked::CreateLambda([WeakThis = TWeakObjectPtr<UATCinematicUIWidget>(this), Index]()
 			{
@@ -2351,13 +2486,16 @@ void UATCinematicUIWidget::RefreshNotebookEntriesUI()
 				return FReply::Handled();
 			}))
 			[
-				SNew(STextBlock)
+				SAssignNew(EntryTxt, STextBlock)
 				.Font(MakeATFont(bSelected ? "Bold" : "Regular", 11.0f, 20))
 				.ColorAndOpacity(ATCinematicPalette::SepiaInk)
 				.AutoWrapText(true)
 				.Text(FText::FromString(DisplayTitle))
 			]
 		];
+
+		NotebookEntryButtons.Add(EntryBtn);
+		NotebookEntryTexts.Add(EntryTxt);
 	}
 
 	SelectNotebookEntry(SelectedNotebookIndex);
@@ -2411,19 +2549,54 @@ void UATCinematicUIWidget::SelectNotebookEntry(int32 Index)
 		NotebookShareButtonBox->SetVisibility(EVisibility::Visible);
 	}
 
-	if (bSelectionChanged)
+	// Update button styles & fonts in place without tearing down the SScrollBox.
+	for (int32 i = 0; i < NotebookEntryButtons.Num(); ++i)
 	{
-		RefreshNotebookEntriesUI();
+		const bool bIsSelected = (i == SelectedNotebookIndex);
+		if (NotebookEntryButtons[i].IsValid())
+		{
+			NotebookEntryButtons[i]->SetButtonStyle(bIsSelected ? &ParchmentEntrySelectedStyle : &ParchmentEntryButtonStyle);
+		}
+		if (NotebookEntryTexts.IsValidIndex(i) && NotebookEntryTexts[i].IsValid())
+		{
+			NotebookEntryTexts[i]->SetFont(MakeATFont(bIsSelected ? "Bold" : "Regular", 11.0f, 20));
+		}
 	}
 }
 
 void UATCinematicUIWidget::HandleDialogueBroadcast(const FText& SpeakerName, const FText& DialogueLine, float Duration)
+{
+	if (DialogueLine.IsEmpty())
+	{
+		return;
+	}
+
+	const FString Key = SpeakerName.ToString() + TEXT("|") + DialogueLine.ToString();
+	if (SubtitleTimeRemaining > 0.35f)
+	{
+		if (Key != LastSubtitleKey && SubtitleQueue.Num() < 4)
+		{
+			SubtitleQueue.Add({ SpeakerName, DialogueLine, Duration });
+		}
+		return;
+	}
+
+	DisplayDialogueImmediate(SpeakerName, DialogueLine, Duration);
+}
+
+void UATCinematicUIWidget::PushLocalDialogueSubtitle(const FText& SpeakerName, const FText& DialogueLine, float Duration)
+{
+	HandleDialogueBroadcast(SpeakerName, DialogueLine, Duration);
+}
+
+void UATCinematicUIWidget::DisplayDialogueImmediate(const FText& SpeakerName, const FText& DialogueLine, float Duration)
 {
 	if (!SpeakerNameText.IsValid() || !DialogueBodyText.IsValid())
 	{
 		return;
 	}
 
+	LastSubtitleKey = SpeakerName.ToString() + TEXT("|") + DialogueLine.ToString();
 	const FString SpeakerUpper = ToUpperTR(SpeakerName.ToString());
 	SpeakerNameText->SetText(FText::FromString(SpeakerUpper));
 	DialogueBodyText->SetText(DialogueLine);
@@ -2940,10 +3113,13 @@ void UATCinematicUIWidget::OpenMainMenu()
 	bMainMenuVisible = true;
 	MainMenuKenBurnsTime = 0.0f;
 
+	if (MainMenuColumnBox.IsValid())  { MainMenuColumnBox->SetVisibility(EVisibility::Visible); }
 	if (MainMenuNavBox.IsValid())      { MainMenuNavBox->SetVisibility(EVisibility::Visible); }
 	if (MainMenuCoopBox.IsValid())     { MainMenuCoopBox->SetVisibility(EVisibility::Collapsed); }
 	if (MainMenuChaptersBox.IsValid()) { MainMenuChaptersBox->SetVisibility(EVisibility::Collapsed); }
 	if (SettingsOverlayRoot.IsValid()) { SettingsOverlayRoot->SetVisibility(EVisibility::Collapsed); }
+
+	RefreshChapterSelectLabels();
 
 	if (MainMenuOverlayRoot.IsValid())
 	{
@@ -3043,6 +3219,10 @@ void UATCinematicUIWidget::OpenSettingsPanel(bool bFromMainMenu)
 	{
 		PauseMenuOverlayRoot->SetVisibility(EVisibility::Collapsed);
 	}
+	if (bFromMainMenu && MainMenuColumnBox.IsValid())
+	{
+		MainMenuColumnBox->SetVisibility(EVisibility::Collapsed);
+	}
 	if (SettingsOverlayRoot.IsValid())
 	{
 		SettingsOverlayRoot->SetVisibility(EVisibility::Visible);
@@ -3061,6 +3241,10 @@ void UATCinematicUIWidget::CloseSettingsPanel()
 	if (SettingsOverlayRoot.IsValid())
 	{
 		SettingsOverlayRoot->SetVisibility(EVisibility::Collapsed);
+	}
+	if (bSettingsOpenedFromMainMenu && bMainMenuVisible && MainMenuColumnBox.IsValid())
+	{
+		MainMenuColumnBox->SetVisibility(EVisibility::Visible);
 	}
 	if (!bSettingsOpenedFromMainMenu && bPauseMenuVisible && PauseMenuOverlayRoot.IsValid())
 	{
@@ -3120,9 +3304,113 @@ void UATCinematicUIWidget::RefreshSettingsDisplay()
 	}
 	if (GfxPresetText.IsValid())
 	{
-		const TCHAR* PresetLabel = (Preset == 0) ? TEXT("D\u00dc\u015e\u00dcK (Y\u00dcKSEK FPS)") : (Preset == 1 ? TEXT("ORTA (RTX 3050)") : TEXT("Y\u00dcKSEK"));
+		const TCHAR* PresetLabel = (Preset == 0) ? TEXT("D\u00dc\u015e\u00dcK (Y\u00dcKSEK FPS)") : (Preset == 1 ? TEXT("ORTA (\u00d6NER\u0130LEN)") : TEXT("Y\u00dcKSEK"));
 		GfxPresetText->SetText(FText::FromString(PresetLabel));
 	}
+	if (GfxLowText.IsValid())
+	{
+		GfxLowText->SetColorAndOpacity(Preset == 0 ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+	if (GfxMedText.IsValid())
+	{
+		GfxMedText->SetColorAndOpacity(Preset == 1 ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+	if (GfxHighText.IsValid())
+	{
+		GfxHighText->SetColorAndOpacity(Preset == 2 ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+	if (ReduceMotionValueText.IsValid())
+	{
+		const bool bVal = AATPlayerController::GetGlobalReduceMotion();
+		ReduceMotionValueText->SetText(FText::FromString(bVal ? TEXT("HAREKET AZALT: A\u00c7IK") : TEXT("HAREKET AZALT: KAPALI")));
+		ReduceMotionValueText->SetColorAndOpacity(bVal ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+	if (InvertYValueText.IsValid())
+	{
+		const bool bVal = AATPlayerController::GetGlobalInvertY();
+		InvertYValueText->SetText(FText::FromString(bVal ? TEXT("Y-TERS: A\u00c7IK") : TEXT("Y-TERS: KAPALI")));
+		InvertYValueText->SetColorAndOpacity(bVal ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+	if (WalkieModeValueText.IsValid())
+	{
+		const bool bVal = AATPlayerController::GetGlobalToggleWalkie();
+		WalkieModeValueText->SetText(FText::FromString(bVal ? TEXT("TELS\u0130Z: A\u00c7/KAPA") : TEXT("TELS\u0130Z: BASILI TUT")));
+		WalkieModeValueText->SetColorAndOpacity(bVal ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+	if (LargeSubValueText.IsValid())
+	{
+		const bool bVal = AATPlayerController::GetGlobalLargeSubtitles();
+		LargeSubValueText->SetText(FText::FromString(bVal ? TEXT("ALTYAZI: B\u00dcY\u00dcK") : TEXT("ALTYAZI: STANDART")));
+		LargeSubValueText->SetColorAndOpacity(bVal ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+}
+
+void UATCinematicUIWidget::RefreshSubtitleStyle()
+{
+	if (DialogueBodyText.IsValid())
+	{
+		const float FontSize = AATPlayerController::GetGlobalLargeSubtitles() ? 18.5f : 14.5f;
+		DialogueBodyText->SetFont(MakeATFont("Regular", FontSize, 15));
+	}
+}
+
+void UATCinematicUIWidget::RefreshChapterSelectLabels()
+{
+	static const TCHAR* ChapterBaseTitles[5] = {
+		TEXT("I  \u00b7  UYANI\u015e"),
+		TEXT("II  \u00b7  D\u0130\u015eL\u0130 SALONU"),
+		TEXT("III  \u00b7  SESLER LAB\u0130RENT\u0130"),
+		TEXT("IV  \u00b7  AYIRAN MAK\u0130NE"),
+		TEXT("V  \u00b7  SON AKTARIM")
+	};
+
+	const int32 HighestUnlocked = AATPlayerController::GetGlobalHighestUnlockedChapter();
+	const int32 LastPlayed = AATPlayerController::GetGlobalLastPlayedChapter();
+
+	for (int32 i = 0; i < 5; ++i)
+	{
+		if (!ChapterSelectTitleTexts[i].IsValid())
+		{
+			continue;
+		}
+		const int32 ChapterNum = i + 1;
+		FString Label = ChapterBaseTitles[i];
+		FLinearColor Color = ATCinematicPalette::WarmIvory;
+
+		if (ChapterNum < HighestUnlocked)
+		{
+			Label += TEXT("   \u2713");
+			Color = ATCinematicPalette::BrassGold;
+		}
+		else if (ChapterNum == LastPlayed && HighestUnlocked > 1)
+		{
+			Label += TEXT("   \u00b7   DEVAM");
+			Color = ATCinematicPalette::KaelAccent;
+		}
+
+		ChapterSelectTitleTexts[i]->SetText(FText::FromString(Label));
+		ChapterSelectTitleTexts[i]->SetColorAndOpacity(Color);
+	}
+}
+
+void UATCinematicUIWidget::HandleNetworkErrorMessage(const FText& ErrorMsg)
+{
+	if (!CoopStatusBannerText.IsValid())
+	{
+		return;
+	}
+
+	if (ErrorMsg.IsEmpty())
+	{
+		CoopStatusBannerText->SetVisibility(EVisibility::Collapsed);
+		return;
+	}
+
+	CoopStatusBannerText->SetText(ErrorMsg);
+	CoopStatusBannerText->SetVisibility(EVisibility::HitTestInvisible);
+	OpenMainMenu();
+	if (MainMenuNavBox.IsValid())  { MainMenuNavBox->SetVisibility(EVisibility::Collapsed); }
+	if (MainMenuCoopBox.IsValid()) { MainMenuCoopBox->SetVisibility(EVisibility::Visible); }
 }
 
 void UATCinematicUIWidget::UpdateInputModeForOverlays()
@@ -3301,6 +3589,14 @@ FReply UATCinematicUIWidget::HandleJoinCoopClicked()
 	{
 		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.48f, 1.05f);
 		const FString IP = CoopIPTextBox.IsValid() ? CoopIPTextBox->GetText().ToString() : TEXT("127.0.0.1");
+		if (CoopStatusBannerText.IsValid())
+		{
+			CoopStatusBannerText->SetVisibility(EVisibility::Collapsed);
+		}
+		if (UATGameInstance* GI = GetWorld() ? Cast<UATGameInstance>(GetWorld()->GetGameInstance()) : nullptr)
+		{
+			GI->ClearLastNetworkErrorMessage();
+		}
 		DismissMainMenu();
 		PC->JoinCoopSession(IP);
 	}
@@ -3457,6 +3753,50 @@ FReply UATCinematicUIWidget::HandleSelectGraphicsPresetClicked(int32 PresetIndex
 	{
 		PC->ApplyGraphicsPreset(PresetIndex);
 		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.42f, 1.02f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleToggleReduceMotionClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyReduceMotion(!AATPlayerController::GetGlobalReduceMotion());
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.36f, 1.04f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleToggleInvertYClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyInvertY(!AATPlayerController::GetGlobalInvertY());
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.36f, 1.04f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleToggleWalkieModeClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyToggleWalkie(!AATPlayerController::GetGlobalToggleWalkie());
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.36f, 1.04f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleToggleLargeSubtitlesClicked()
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyLargeSubtitles(!AATPlayerController::GetGlobalLargeSubtitles());
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.36f, 1.04f);
 	}
 	RefreshSettingsDisplay();
 	return FReply::Handled();

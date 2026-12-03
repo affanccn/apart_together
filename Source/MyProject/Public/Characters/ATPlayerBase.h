@@ -66,6 +66,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|SteamTrap")
 	bool IsInSteamTrap() const { return bInSteamTrap; }
 
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|SteamTrap")
+	float GetSteamTrapRemainingRatio() const;
+
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Components")
 	UCameraComponent* GetFirstPersonCamera() const { return FirstPersonCamera; }
 
@@ -185,9 +188,6 @@ protected:
 
 	UPROPERTY(EditAnywhere, Replicated, BlueprintReadWrite, Category = "ApartTogether|LedgeHang")
 	float LedgeMaxStaminaSeconds = 25.0f;
-
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|LedgeHang")
-	FVector LedgeAnchorLocation = FVector::ZeroVector;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> LedgeStrainSound;

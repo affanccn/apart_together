@@ -93,7 +93,6 @@ void AATSteamTrapRoom::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AATSteamTrapRoom, TrapState);
-	DOREPLIFETIME(AATSteamTrapRoom, TrapStartServerTime);
 }
 
 void AATSteamTrapRoom::OnTrapTriggerBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
@@ -124,7 +123,6 @@ void AATSteamTrapRoom::OnTrapTriggerBeginOverlap(UPrimitiveComponent* Overlapped
 
 	TrappedEiren = PlayerCharacter;
 	TrapState = EATSteamTrapState::Active;
-	TrapStartServerTime = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
 	OnRep_TrapState();
 
 	PlayerCharacter->SetSteamTrapTensionAuthority(true, SurvivalSeconds);
@@ -170,7 +168,6 @@ void AATSteamTrapRoom::DisarmAuthority()
 	TrappedEiren.Reset();
 
 	TrapState = EATSteamTrapState::Disarmed;
-	TrapStartServerTime = -1.0;
 	NextValveAttemptServerTime = -1.0;
 	OnRep_TrapState();
 
@@ -203,7 +200,6 @@ void AATSteamTrapRoom::ResetTrapAuthority()
 	TrappedEiren.Reset();
 
 	TrapState = EATSteamTrapState::Armed;
-	TrapStartServerTime = -1.0;
 	NextValveAttemptServerTime = -1.0;
 	OnRep_TrapState();
 

@@ -22,11 +22,20 @@ void UATGameInstance::Init()
 	{
 		PreLoadMapHandle = FCoreUObjectDelegates::PreLoadMap.AddUObject(this, &UATGameInstance::HandlePreLoadMap);
 		PostLoadMapHandle = FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(this, &UATGameInstance::HandlePostLoadMapWithWorld);
+		if (GEngine)
+		{
+			NetworkFailureHandle = GEngine->OnNetworkFailure().AddUObject(this, &UATGameInstance::HandleNetworkFailure);
+		}
 	}
 }
 
 void UATGameInstance::Shutdown()
 {
+	if (NetworkFailureHandle.IsValid() && GEngine)
+	{
+		GEngine->OnNetworkFailure().Remove(NetworkFailureHandle);
+		NetworkFailureHandle.Reset();
+	}
 	if (PreLoadMapHandle.IsValid())
 	{
 		FCoreUObjectDelegates::PreLoadMap.Remove(PreLoadMapHandle);
@@ -40,6 +49,18 @@ void UATGameInstance::Shutdown()
 
 	RemoveLoadingOverlayImmediate();
 	Super::Shutdown();
+}
+
+void UATGameInstance::HandleNetworkFailure(UWorld* World, UNetDriver* NetDriver, ENetworkFailure::Type FailureType, const FString& ErrorString)
+{
+	RemoveLoadingOverlayImmediate();
+	const FString Reason = ErrorString.IsEmpty()
+		? TEXT("Sunucu ile ba\u011flant\u0131 kurulamad\u0131 veya ba\u011flant\u0131 koptu.")
+		: ErrorString;
+	LastNetworkErrorMessage = FText::FromString(FString::Printf(
+		TEXT("BA\u011eLANTI HATASI: %s"),
+		*Reason));
+	NetworkErrorMessageDelegate.Broadcast(LastNetworkErrorMessage);
 }
 
 void UATGameInstance::HandlePreLoadMap(const FString& MapName)

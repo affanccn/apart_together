@@ -88,9 +88,6 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_TrapState, BlueprintReadOnly, Category = "ApartTogether|Labyrinth")
 	EATSteamTrapState TrapState = EATSteamTrapState::Armed;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Labyrinth")
-	double TrapStartServerTime = -1.0;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Labyrinth")
 	FName ChamberCode = FName("B-2");
 

@@ -211,7 +211,6 @@ void AATPlayerBase::GetLifetimeReplicatedProps(
   DOREPLIFETIME(AATPlayerBase, bIsHangingOnLedge);
   DOREPLIFETIME(AATPlayerBase, LedgeHangStartServerTime);
   DOREPLIFETIME(AATPlayerBase, LedgeMaxStaminaSeconds);
-  DOREPLIFETIME(AATPlayerBase, LedgeAnchorLocation);
   DOREPLIFETIME(AATPlayerBase, bLanternEnabled);
   DOREPLIFETIME(AATPlayerBase, bInSteamTrap);
   DOREPLIFETIME(AATPlayerBase, SteamTrapStartServerTime);
@@ -442,12 +441,11 @@ void AATPlayerBase::EnterLedgeHangAuthority(const FVector &AnchorWorldLocation,
   const AATGameState *GS =
       World ? World->GetGameState<AATGameState>() : nullptr;
 
-  LedgeAnchorLocation = AnchorWorldLocation;
   LedgeHangStartServerTime = GS ? GS->GetAuthoritativeServerTime()
                                 : (World ? World->GetTimeSeconds() : 0.0);
   bIsHangingOnLedge = true;
 
-  SetActorLocation(LedgeAnchorLocation, false, nullptr,
+  SetActorLocation(AnchorWorldLocation, false, nullptr,
                    ETeleportType::TeleportPhysics);
   if (AATPlayerController *ATPC = Cast<AATPlayerController>(GetController())) {
     ATPC->Client_PlayCameraFade(0.60f, 0.0f, 0.28f, FLinearColor::Black, false);
@@ -581,6 +579,25 @@ void AATPlayerBase::SetSteamTrapTensionAuthority(bool bActive,
   OnRep_InSteamTrap();
 }
 
+float AATPlayerBase::GetSteamTrapRemainingRatio() const {
+  if (!bInSteamTrap || SteamTrapStartServerTime < 0.0 ||
+      SteamTrapMaxSeconds <= 0.0f) {
+    return 1.0f;
+  }
+
+  const UWorld *World = GetWorld();
+  const AATGameState *GS =
+      World ? World->GetGameState<AATGameState>() : nullptr;
+  const double Now =
+      GS ? GS->GetAuthoritativeServerTime()
+         : (World ? World->GetTimeSeconds() : SteamTrapStartServerTime);
+  const double Elapsed = FMath::Max(0.0, Now - SteamTrapStartServerTime);
+  return FMath::Clamp(
+      1.0f - static_cast<float>(Elapsed /
+                                static_cast<double>(SteamTrapMaxSeconds)),
+      0.0f, 1.0f);
+}
+
 void AATPlayerBase::OnRep_InSteamTrap() {
   RefreshActorTickState();
   if (!bInSteamTrap && !bIsHangingOnLedge) {
@@ -604,19 +621,26 @@ void AATPlayerBase::Tick(float DeltaTime) {
     }
   }
 
+  const bool bReduceMotion = AATPlayerController::GetGlobalReduceMotion();
+
   if (bIsHangingOnLedge && IsLocallyControlled() && FirstPersonCamera) {
     const float Remaining = GetLedgeRemainingRatio();
     const float Fatigue = 1.0f - Remaining;
     const double TimeSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 
-    const float ShakeAmp = FMath::Lerp(0.35f, 3.2f, Fatigue * Fatigue);
-    const float RollAmp = FMath::Lerp(0.25f, 2.4f, Fatigue);
-    const float OffsetY = FMath::Sin(TimeSec * 23.0) * ShakeAmp;
-    const float OffsetZ = FMath::Cos(TimeSec * 31.0) * (ShakeAmp * 0.75f);
-    const float RollDeg = FMath::Sin(TimeSec * 14.5) * RollAmp;
+    if (bReduceMotion) {
+      ProceduralCameraLocOffset = FVector::ZeroVector;
+      ProceduralCameraRotOffset = FRotator::ZeroRotator;
+    } else {
+      const float ShakeAmp = FMath::Lerp(0.35f, 3.2f, Fatigue * Fatigue);
+      const float RollAmp = FMath::Lerp(0.25f, 2.4f, Fatigue);
+      const float OffsetY = FMath::Sin(TimeSec * 23.0) * ShakeAmp;
+      const float OffsetZ = FMath::Cos(TimeSec * 31.0) * (ShakeAmp * 0.75f);
+      const float RollDeg = FMath::Sin(TimeSec * 14.5) * RollAmp;
 
-    ProceduralCameraLocOffset = FVector(0.0f, OffsetY, OffsetZ);
-    ProceduralCameraRotOffset = FRotator(0.0f, 0.0f, RollDeg);
+      ProceduralCameraLocOffset = FVector(0.0f, OffsetY, OffsetZ);
+      ProceduralCameraRotOffset = FRotator(0.0f, 0.0f, RollDeg);
+    }
 
     const float PulseInterval = FMath::Lerp(3.2f, 0.85f, Fatigue);
     if (LedgeStrainSound &&
@@ -643,13 +667,18 @@ void AATPlayerBase::Tick(float DeltaTime) {
     const float RollAmp = FMath::Lerp(0.15f, 1.80f, Fatigue);
     const double TimeSec = World ? World->GetTimeSeconds() : 0.0;
 
-    const float PitchDeg = FMath::Sin(TimeSec * 11.5) * PitchAmp;
-    const float RollDeg = FMath::Cos(TimeSec * 15.0) * RollAmp;
-    const float SwayY =
-        FMath::Sin(TimeSec * 9.0) * FMath::Lerp(0.25f, 1.6f, Fatigue);
+    if (bReduceMotion) {
+      ProceduralCameraLocOffset = FVector::ZeroVector;
+      ProceduralCameraRotOffset = FRotator::ZeroRotator;
+    } else {
+      const float PitchDeg = FMath::Sin(TimeSec * 11.5) * PitchAmp;
+      const float RollDeg = FMath::Cos(TimeSec * 15.0) * RollAmp;
+      const float SwayY =
+          FMath::Sin(TimeSec * 9.0) * FMath::Lerp(0.25f, 1.6f, Fatigue);
 
-    ProceduralCameraLocOffset = FVector(0.0f, SwayY, 0.0f);
-    ProceduralCameraRotOffset = FRotator(PitchDeg, 0.0f, RollDeg);
+      ProceduralCameraLocOffset = FVector(0.0f, SwayY, 0.0f);
+      ProceduralCameraRotOffset = FRotator(PitchDeg, 0.0f, RollDeg);
+    }
 
     const float PulseInterval = FMath::Lerp(2.2f, 0.50f, Fatigue);
     if (SteamTrapPulseSound &&
@@ -673,14 +702,16 @@ void AATPlayerBase::Tick(float DeltaTime) {
       HeadBobPhase += DeltaTime * FMath::Lerp(6.4f, 9.6f, SpeedRatio);
       HeadBobPhase = FMath::Fmod(HeadBobPhase, UE_TWO_PI);
 
-      const float BobZ = FMath::Abs(FMath::Sin(HeadBobPhase)) * 2.0f * SpeedRatio;
-      const float BobY = FMath::Cos(HeadBobPhase * 0.5f) * 1.0f * SpeedRatio;
-      const float BobRoll = FMath::Sin(HeadBobPhase * 0.5f) * 0.30f * SpeedRatio;
+      const float BobZ = bReduceMotion ? 0.0f : FMath::Abs(FMath::Sin(HeadBobPhase)) * 2.0f * SpeedRatio;
+      const float BobY = bReduceMotion ? 0.0f : FMath::Cos(HeadBobPhase * 0.5f) * 1.0f * SpeedRatio;
+      const float BobRoll = bReduceMotion ? 0.0f : FMath::Sin(HeadBobPhase * 0.5f) * 0.30f * SpeedRatio;
 
-      ProceduralCameraLocOffset =
-          FVector(InteractKickAlpha * 1.8f, BobY, BobZ - 5.5f * LandingAlpha);
-      ProceduralCameraRotOffset =
-          FRotator(-1.3f * InteractKickAlpha - 1.8f * LandingAlpha, 0.0f, BobRoll);
+      ProceduralCameraLocOffset = bReduceMotion
+          ? FVector::ZeroVector
+          : FVector(InteractKickAlpha * 1.8f, BobY, BobZ - 5.5f * LandingAlpha);
+      ProceduralCameraRotOffset = bReduceMotion
+          ? FRotator::ZeroRotator
+          : FRotator(-1.3f * InteractKickAlpha - 1.8f * LandingAlpha, 0.0f, BobRoll);
 
       FootstepTimer -= DeltaTime;
       if (FootstepTimer <= 0.0f) {
@@ -693,8 +724,12 @@ void AATPlayerBase::Tick(float DeltaTime) {
       }
     } else {
       FootstepTimer = 0.08f;
-      const FVector TargetLoc(InteractKickAlpha * 1.8f, 0.0f, -5.5f * LandingAlpha);
-      const FRotator TargetRot(-1.3f * InteractKickAlpha - 1.8f * LandingAlpha, 0.0f, 0.0f);
+      const FVector TargetLoc = bReduceMotion
+          ? FVector::ZeroVector
+          : FVector(InteractKickAlpha * 1.8f, 0.0f, -5.5f * LandingAlpha);
+      const FRotator TargetRot = bReduceMotion
+          ? FRotator::ZeroRotator
+          : FRotator(-1.3f * InteractKickAlpha - 1.8f * LandingAlpha, 0.0f, 0.0f);
       ProceduralCameraLocOffset =
           FMath::VInterpTo(ProceduralCameraLocOffset, TargetLoc, DeltaTime, 14.0f);
       ProceduralCameraRotOffset =
@@ -717,7 +752,8 @@ void AATPlayerBase::DoMove(float Right, float Forward) {
 void AATPlayerBase::DoAim(float Yaw, float Pitch) {
   if (GetController()) {
     const float Sens = AATPlayerController::GetGlobalMouseSensitivity();
+    const float EffectivePitch = AATPlayerController::GetGlobalInvertY() ? -Pitch : Pitch;
     AddControllerYawInput(Yaw * Sens);
-    AddControllerPitchInput(Pitch * Sens);
+    AddControllerPitchInput(EffectivePitch * Sens);
   }
 }

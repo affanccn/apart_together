@@ -36,6 +36,13 @@ struct FATCinematicBeat
 	float Duration = 4.2f;
 };
 
+struct FATQueuedSubtitle
+{
+	FText SpeakerName;
+	FText DialogueLine;
+	float Duration = 4.0f;
+};
+
 /**
  * PC-grade atmospheric steampunk-archaeological HUD, subtitle, journal, and chapter-end overlay
  * built directly in C++ Slate to replace prototype mobile-style UMG screens.
@@ -64,6 +71,8 @@ public:
 	void CloseSettingsPanel();
 	void AdvanceInterludeBeat();
 	void RefreshSettingsDisplay();
+	void RefreshSubtitleStyle();
+	void PushLocalDialogueSubtitle(const FText& SpeakerName, const FText& DialogueLine, float Duration);
 	void CheckAndBindCurrentGameState();
 
 	bool IsNotebookOpen() const { return bNotebookOpen; }
@@ -126,6 +135,14 @@ protected:
 	FReply HandleAdjustSFXVolumeClicked(float Delta);
 	FReply HandleAdjustAmbientVolumeClicked(float Delta);
 	FReply HandleSelectGraphicsPresetClicked(int32 PresetIndex);
+	FReply HandleToggleReduceMotionClicked();
+	FReply HandleToggleInvertYClicked();
+	FReply HandleToggleWalkieModeClicked();
+	FReply HandleToggleLargeSubtitlesClicked();
+
+	void HandleNetworkErrorMessage(const FText& ErrorMsg);
+	void RefreshChapterSelectLabels();
+	void DisplayDialogueImmediate(const FText& SpeakerName, const FText& DialogueLine, float Duration);
 
 	UFUNCTION()
 	void HandleActiveRoleChanged(EATPlayerRole NewRole);
@@ -286,10 +303,13 @@ private:
 	// Main Menu, Pause Menu & Shared Settings
 	TSharedPtr<SOverlay> MainMenuOverlayRoot;
 	TSharedPtr<SImage> MainMenuBackdropImage;
+	TSharedPtr<SBox> MainMenuColumnBox;
 	TSharedPtr<SBox> MainMenuNavBox;
 	TSharedPtr<SButton> MainMenuPrimaryButton;
 	TSharedPtr<SBox> MainMenuCoopBox;
+	TSharedPtr<STextBlock> CoopStatusBannerText;
 	TSharedPtr<SBox> MainMenuChaptersBox;
+	TSharedPtr<STextBlock> ChapterSelectTitleTexts[5];
 	TSharedPtr<SEditableTextBox> CoopIPTextBox;
 
 	TSharedPtr<SOverlay> PauseMenuOverlayRoot;
@@ -308,6 +328,16 @@ private:
 	TSharedPtr<STextBlock> AmbientVolValueText;
 	TSharedPtr<SProgressBar> AmbientVolProgressBar;
 	TSharedPtr<STextBlock> GfxPresetText;
+	TSharedPtr<STextBlock> GfxLowText;
+	TSharedPtr<STextBlock> GfxMedText;
+	TSharedPtr<STextBlock> GfxHighText;
+	TSharedPtr<STextBlock> ReduceMotionValueText;
+	TSharedPtr<STextBlock> InvertYValueText;
+	TSharedPtr<STextBlock> WalkieModeValueText;
+	TSharedPtr<STextBlock> LargeSubValueText;
+
+	TArray<TSharedPtr<SButton>> NotebookEntryButtons;
+	TArray<TSharedPtr<STextBlock>> NotebookEntryTexts;
 
 	// Runtime UI state
 	EATPlayerRole CurrentRole = EATPlayerRole::None;
@@ -327,6 +357,9 @@ private:
 	float InteractPromptAlpha = 0.0f;
 	float SubtitleAlpha = 0.0f;
 	float SubtitleTimeRemaining = 0.0f;
+	FString LastSubtitleKey;
+	TArray<FATQueuedSubtitle> SubtitleQueue;
+	FDelegateHandle NetworkErrorDelegateHandle;
 
 	bool bNotebookOpen = false;
 	int32 SelectedNotebookIndex = 0;

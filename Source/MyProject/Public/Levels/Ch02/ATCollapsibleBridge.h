@@ -71,9 +71,6 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_BridgeState, BlueprintReadOnly, Category = "ApartTogether|GearHall")
 	EATBridgeState BridgeState = EATBridgeState::Intact;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|GearHall")
-	double CollapseStartServerTime = -1.0;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|GearHall")
 	float CollapseDelaySeconds = 0.35f;
 

@@ -68,6 +68,10 @@ public:
 	static float GetGlobalSFXVolume() { return GlobalSFXVolume; }
 	static float GetGlobalAmbientVolume() { return GlobalAmbientVolume; }
 	static int32 GetGlobalGraphicsPreset() { return GlobalGraphicsPreset; }
+	static bool GetGlobalReduceMotion() { return GlobalReduceMotion; }
+	static bool GetGlobalInvertY() { return GlobalInvertY; }
+	static bool GetGlobalToggleWalkie() { return GlobalToggleWalkie; }
+	static bool GetGlobalLargeSubtitles() { return GlobalLargeSubtitles; }
 	static int32 GetGlobalHighestUnlockedChapter() { return GlobalHighestUnlockedChapter; }
 	static int32 GetGlobalLastPlayedChapter() { return GlobalLastPlayedChapter; }
 	static void MarkMainMenuDismissed() { bMainMenuShownThisSession = true; }
@@ -85,6 +89,11 @@ public:
 	void ApplySFXVolume(float NewVolume);
 	void ApplyAmbientVolume(float NewVolume);
 	void ApplyGraphicsPreset(int32 PresetIndex);
+	void ApplyReduceMotion(bool bEnable);
+	void ApplyInvertY(bool bEnable);
+	void ApplyToggleWalkie(bool bEnable);
+	void ApplyLargeSubtitles(bool bEnable);
+	void ShowLocalAudioCueSubtitle(const FText& SpeakerName, const FText& CueSubtitle, float Duration = 3.2f);
 	void HostCoopSession();
 	void JoinCoopSession(const FString& IPAddress);
 	void TravelToChapterByIndex(int32 ChapterIndex);
@@ -203,6 +212,10 @@ private:
 	static float GlobalSFXVolume;
 	static float GlobalAmbientVolume;
 	static int32 GlobalGraphicsPreset;
+	static bool GlobalReduceMotion;
+	static bool GlobalInvertY;
+	static bool GlobalToggleWalkie;
+	static bool GlobalLargeSubtitles;
 	static int32 GlobalHighestUnlockedChapter;
 	static int32 GlobalLastPlayedChapter;
 	static bool bProfileLoadedFromDisk;

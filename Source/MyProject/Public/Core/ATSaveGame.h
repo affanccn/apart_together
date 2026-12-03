@@ -40,6 +40,18 @@ public:
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Settings")
 	int32 GraphicsPreset = 1;
 
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Accessibility")
+	bool bReduceMotion = false;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Accessibility")
+	bool bInvertY = false;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Accessibility")
+	bool bToggleWalkie = false;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Accessibility")
+	bool bLargeSubtitles = false;
+
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Progression")
 	int32 HighestUnlockedChapter = 1;
 

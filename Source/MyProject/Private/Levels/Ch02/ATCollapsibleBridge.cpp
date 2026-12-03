@@ -72,7 +72,6 @@ void AATCollapsibleBridge::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AATCollapsibleBridge, BridgeState);
-	DOREPLIFETIME(AATCollapsibleBridge, CollapseStartServerTime);
 }
 
 void AATCollapsibleBridge::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
@@ -94,7 +93,6 @@ void AATCollapsibleBridge::OnTriggerBeginOverlap(UPrimitiveComponent* Overlapped
 
 	PendingVictim = PlayerCharacter;
 	BridgeState = EATBridgeState::Collapsing;
-	CollapseStartServerTime = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);
 	OnRep_BridgeState();
 
 	if (World)
@@ -223,7 +221,6 @@ void AATCollapsibleBridge::ResetBridgeAuthority()
 
 	PendingVictim.Reset();
 	BridgeState = EATBridgeState::Intact;
-	CollapseStartServerTime = -1.0;
 	OnRep_BridgeState();
 }
 

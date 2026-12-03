@@ -86,6 +86,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> ProximityCueSound;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Audio")
+	FText AudioCueSubtitle;
+
 private:
 	bool bHasPlayedDialogue = false;
 	double LastCuePlayTime = -10.0;

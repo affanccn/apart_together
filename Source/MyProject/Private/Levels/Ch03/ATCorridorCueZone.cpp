@@ -5,6 +5,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/SceneComponent.h"
 #include "Core/ATGameState.h"
+#include "Core/ATPlayerController.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
@@ -81,6 +82,14 @@ void AATCorridorCueZone::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedCo
 				GetActorLocation(),
 				bTrustBonusActive ? 1.15f : 0.90f,
 				bTrustBonusActive ? 1.04f : 1.0f);
+
+			if (AATPlayerController* LocalATPC = Cast<AATPlayerController>(PlayerCharacter->GetController()))
+			{
+				const FText CueText = AudioCueSubtitle.IsEmpty()
+					? FText::FromString(TEXT("[Yak\u0131nda mekanik ray / buhar sesi yank\u0131lan\u0131yor]"))
+					: AudioCueSubtitle;
+				LocalATPC->ShowLocalAudioCueSubtitle(FText::FromString(TEXT("SES \u0130PUCU")), CueText, 3.0f);
+			}
 		}
 	}
 

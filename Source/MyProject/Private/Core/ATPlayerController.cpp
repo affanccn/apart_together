@@ -35,6 +35,10 @@ float AATPlayerController::GlobalMusicVolume = 0.80f;
 float AATPlayerController::GlobalSFXVolume = 1.0f;
 float AATPlayerController::GlobalAmbientVolume = 0.90f;
 int32 AATPlayerController::GlobalGraphicsPreset = 1;
+bool AATPlayerController::GlobalReduceMotion = false;
+bool AATPlayerController::GlobalInvertY = false;
+bool AATPlayerController::GlobalToggleWalkie = false;
+bool AATPlayerController::GlobalLargeSubtitles = false;
 int32 AATPlayerController::GlobalHighestUnlockedChapter = 1;
 int32 AATPlayerController::GlobalLastPlayedChapter = 1;
 bool AATPlayerController::bProfileLoadedFromDisk = false;
@@ -472,13 +476,32 @@ void AATPlayerController::OnWalkiePressed()
 	{
 		if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
 		{
-			WalkieComp->StartTransmit();
+			if (GlobalToggleWalkie)
+			{
+				if (WalkieComp->IsTransmitting())
+				{
+					WalkieComp->StopTransmit();
+				}
+				else
+				{
+					WalkieComp->StartTransmit();
+				}
+			}
+			else
+			{
+				WalkieComp->StartTransmit();
+			}
 		}
 	}
 }
 
 void AATPlayerController::OnWalkieReleased()
 {
+	if (GlobalToggleWalkie)
+	{
+		return;
+	}
+
 	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Released (Pawn=%s)"), *GetNameSafe(GetPawn()));
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
@@ -914,6 +937,10 @@ void AATPlayerController::LoadProfileFromDisk()
 		GlobalSFXVolume = FMath::Clamp(Profile->SFXVolume, 0.0f, 1.0f);
 		GlobalAmbientVolume = FMath::Clamp(Profile->AmbientVolume, 0.0f, 1.0f);
 		GlobalGraphicsPreset = FMath::Clamp(Profile->GraphicsPreset, 0, 2);
+		GlobalReduceMotion = Profile->bReduceMotion;
+		GlobalInvertY = Profile->bInvertY;
+		GlobalToggleWalkie = Profile->bToggleWalkie;
+		GlobalLargeSubtitles = Profile->bLargeSubtitles;
 		GlobalHighestUnlockedChapter = FMath::Clamp(Profile->HighestUnlockedChapter, 1, 5);
 		GlobalLastPlayedChapter = FMath::Clamp(Profile->LastPlayedChapter, 1, 5);
 	}
@@ -934,6 +961,10 @@ void AATPlayerController::SaveProfileToDisk()
 		Profile->SFXVolume = GlobalSFXVolume;
 		Profile->AmbientVolume = GlobalAmbientVolume;
 		Profile->GraphicsPreset = GlobalGraphicsPreset;
+		Profile->bReduceMotion = GlobalReduceMotion;
+		Profile->bInvertY = GlobalInvertY;
+		Profile->bToggleWalkie = GlobalToggleWalkie;
+		Profile->bLargeSubtitles = GlobalLargeSubtitles;
 		Profile->HighestUnlockedChapter = FMath::Max(Profile->HighestUnlockedChapter, GlobalHighestUnlockedChapter);
 		Profile->LastPlayedChapter = GlobalLastPlayedChapter;
 		UATSaveGame::SaveProfile(Profile);
@@ -1048,6 +1079,42 @@ void AATPlayerController::ApplyAmbientVolume(float NewVolume)
 		}
 	}
 	SaveProfileToDisk();
+}
+
+void AATPlayerController::ApplyReduceMotion(bool bEnable)
+{
+	GlobalReduceMotion = bEnable;
+	SaveProfileToDisk();
+}
+
+void AATPlayerController::ApplyInvertY(bool bEnable)
+{
+	GlobalInvertY = bEnable;
+	SaveProfileToDisk();
+}
+
+void AATPlayerController::ApplyToggleWalkie(bool bEnable)
+{
+	GlobalToggleWalkie = bEnable;
+	SaveProfileToDisk();
+}
+
+void AATPlayerController::ApplyLargeSubtitles(bool bEnable)
+{
+	GlobalLargeSubtitles = bEnable;
+	if (CinematicUIWidget)
+	{
+		CinematicUIWidget->RefreshSubtitleStyle();
+	}
+	SaveProfileToDisk();
+}
+
+void AATPlayerController::ShowLocalAudioCueSubtitle(const FText& SpeakerName, const FText& CueSubtitle, float Duration)
+{
+	if (IsLocalController() && CinematicUIWidget && !CueSubtitle.IsEmpty())
+	{
+		CinematicUIWidget->PushLocalDialogueSubtitle(SpeakerName, CueSubtitle, Duration);
+	}
 }
 
 void AATPlayerController::ApplyGraphicsPreset(int32 PresetIndex)
