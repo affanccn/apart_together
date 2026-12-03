@@ -34,6 +34,9 @@ protected:
 	UFUNCTION()
 	void OnRep_TurnCount();
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayWrongValveSound();
+
 	void RefreshValveVisual(bool bPlaySound);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")

@@ -11,6 +11,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATPoweredBarrier::AATPoweredBarrier()
@@ -149,13 +150,14 @@ void AATPoweredBarrier::ApplyPowerState(EATPowerAllocation Allocation, bool bPla
 	{
 		USoundBase* Sound = PowerStateSound
 			? PowerStateSound.Get()
-			: LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
+			: UATAudioSubsystem::GetOrLoadSoundCached(this, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
 		if (Sound)
 		{
-			UGameplayStatics::PlaySound2D(
+			UATAudioSubsystem::PlayWorldSFX(
 				this,
 				Sound,
-				0.78f * AATPlayerController::GetGlobalMasterVolume(),
+				GetActorLocation(),
+				0.78f,
 				bIsPowered ? 1.08f : 0.82f);
 		}
 	}

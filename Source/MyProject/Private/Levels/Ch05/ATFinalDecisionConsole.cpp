@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATFinalDecisionConsole::AATFinalDecisionConsole()
@@ -159,7 +160,7 @@ void AATFinalDecisionConsole::Interact_Implementation(APawn* InstigatorPawn)
 
 	if (PressSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, PressSound, GetActorLocation());
+		Multicast_PlayPressSound();
 	}
 
 	if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
@@ -242,4 +243,12 @@ void AATFinalDecisionConsole::RefreshDisplay(EATChapter5Stage Stage, float Remai
 
 	StatusText->SetTextRenderColor(FColor(200, 220, 240, 255));
 	StatusText->SetText(FText::FromString(ConsoleTitleASCII));
+}
+
+void AATFinalDecisionConsole::Multicast_PlayPressSound_Implementation()
+{
+	if (PressSound)
+	{
+		UATAudioSubsystem::PlayWorldSFX(this, PressSound, GetActorLocation());
+	}
 }

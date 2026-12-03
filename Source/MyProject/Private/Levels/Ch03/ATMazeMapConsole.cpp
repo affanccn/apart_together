@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 AATMazeMapConsole::AATMazeMapConsole()
 {
@@ -98,7 +99,7 @@ void AATMazeMapConsole::OnRep_MapShutDown()
 
 	if (SwitchSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, SwitchSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, SwitchSound, GetActorLocation());
 	}
 }
 

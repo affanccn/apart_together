@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATFakeExitDoor::AATFakeExitDoor()
@@ -86,7 +87,7 @@ void AATFakeExitDoor::OnTrapBeginOverlap(UPrimitiveComponent* OverlappedComponen
 
 	if (RejectSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, RejectSound, GetActorLocation());
+		Multicast_PlayRejectSound();
 	}
 
 	UWorld* World = GetWorld();
@@ -124,5 +125,13 @@ void AATFakeExitDoor::ExecuteRejectionRespawnForPlayer(TWeakObjectPtr<AATPlayerB
 		{
 			ATGM->HandlePlayerFallRespawn(PlayerCharacter);
 		}
+	}
+}
+
+void AATFakeExitDoor::Multicast_PlayRejectSound_Implementation()
+{
+	if (RejectSound)
+	{
+		UATAudioSubsystem::PlayWorldSFX(this, RejectSound, GetActorLocation());
 	}
 }

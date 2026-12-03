@@ -9,6 +9,7 @@
 #include "Levels/Ch05/ATCoreController.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 AATCoreMechanismRing::AATCoreMechanismRing()
 {
@@ -100,7 +101,7 @@ void AATCoreMechanismRing::OnRep_StepIndex()
 
 	if (ActivateSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, ActivateSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, ActivateSound, GetActorLocation());
 	}
 }
 

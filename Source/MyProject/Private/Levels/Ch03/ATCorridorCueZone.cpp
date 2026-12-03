@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATCorridorCueZone::AATCorridorCueZone()
@@ -60,7 +61,7 @@ void AATCorridorCueZone::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedCo
 		if ((Now - LastCuePlayTime) >= 3.0)
 		{
 			LastCuePlayTime = Now;
-			UGameplayStatics::PlaySoundAtLocation(this, ProximityCueSound, GetActorLocation());
+			UATAudioSubsystem::PlayWorldSFX(this, ProximityCueSound, GetActorLocation());
 		}
 	}
 

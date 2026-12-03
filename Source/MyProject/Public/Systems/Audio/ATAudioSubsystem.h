@@ -7,13 +7,18 @@
 #include "ATAudioSubsystem.generated.h"
 
 class UAudioComponent;
+class USoundAttenuation;
 class USoundBase;
+class USoundClass;
+class USoundConcurrency;
+class USoundMix;
 class UWorld;
 
 /**
  * Centralized game-instance audio manager handling chapter ambient loops,
  * dynamic music layer / placeholder handling, pause ducking, tension layers,
- * and cross-chapter stingers without double-attenuating MasterVolume.
+ * shared 3D attenuation/concurrency, cached cue loading, and cross-chapter stingers
+ * without double-attenuating MasterVolume.
  */
 UCLASS()
 class MYPROJECT_API UATAudioSubsystem : public UGameInstanceSubsystem
@@ -43,7 +48,29 @@ public:
 	void PlayStoryStinger(const UObject* WorldContextObject, FName StingerTag);
 
 	/** Updates mix bus scaling factors without doubling FAudioDevice primary volume. */
-	void ApplyMixVolumes(float InMusicVolume, float InAmbientVolume);
+	void ApplyMixVolumes(float InMusicVolume, float InSFXVolume, float InAmbientVolume);
+
+	float GetMusicMixScale() const { return MusicMixScale; }
+	float GetSFXMixScale() const { return SFXMixScale; }
+	float GetAmbientMixScale() const { return AmbientMixScale; }
+
+	/** Loads and caches a sound cue/wave on first request to eliminate hot-path LoadObject stalls. */
+	USoundBase* GetOrLoadSound(const TCHAR* ObjectPath);
+
+	static UATAudioSubsystem* Get(const UObject* WorldContextObject);
+	static USoundBase* GetOrLoadSoundCached(const UObject* WorldContextObject, const TCHAR* ObjectPath);
+
+	/** Plays a 2D UI sound scaled only by SFXMixScale (never doubled by MasterVolume). */
+	static void PlayUISFX(const UObject* WorldContextObject, const TCHAR* AssetPath, float Volume = 0.50f, float Pitch = 1.0f);
+
+	/** Plays a 3D world sound with shared mechanical attenuation & concurrency, scaled by SFXMixScale. */
+	static void PlayWorldSFX(const UObject* WorldContextObject, USoundBase* Sound, const FVector& Location, float Volume = 1.0f, float Pitch = 1.0f);
+
+	/** Plays a cached 3D world sound by asset path. */
+	static void PlayWorldSFXByPath(const UObject* WorldContextObject, const TCHAR* AssetPath, const FVector& Location, float Volume = 1.0f, float Pitch = 1.0f);
+
+	/** Plays a surface-matched 3D footstep cue (0=Stone, 1=Metal, 2=Wood, 3=Glass). */
+	static void PlayFootstep3D(const UObject* WorldContextObject, uint8 SurfaceType, const FVector& Location, float Volume = 0.24f, float Pitch = 1.0f);
 
 	/** Stops and cleans up active persistent audio components. */
 	void StopAllAudio();
@@ -51,6 +78,7 @@ public:
 private:
 	static int32 ResolveChapterIndexFromMapName(const FString& MapName);
 	static USoundBase* TryLoadOptionalProjectSound(const TCHAR* ObjectPath, bool& bOutAssetPresent);
+	void RefreshOptionalSoundMixOverrides();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> AmbientComp;
@@ -61,6 +89,33 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UAudioComponent> TensionComp;
 
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> Mechanical3DAttenuation;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> Footstep3DAttenuation;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundConcurrency> SharedMechanicalConcurrency;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundConcurrency> SharedFootstepConcurrency;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundMix> OptionalUserSoundMix;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundClass> OptionalMusicClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundClass> OptionalSFXClass;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundClass> OptionalAmbientClass;
+
+	UPROPERTY(Transient)
+	TMap<FString, TObjectPtr<USoundBase>> SoundCache;
+
 	FString ActiveAmbientMapKey;
 	int32 ActiveMusicChapter = 0;
 
@@ -68,6 +123,8 @@ private:
 	float MusicBaseVolume = 0.42f;
 	float AmbientMixScale = 0.90f;
 	float MusicMixScale = 0.80f;
+	float SFXMixScale = 1.0f;
 	float PauseDuckMultiplier = 1.0f;
 	bool bLoggedMissingMusicPlaceholder = false;
+	bool bSoundMixPushed = false;
 };

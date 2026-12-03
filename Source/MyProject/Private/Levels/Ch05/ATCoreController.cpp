@@ -10,6 +10,7 @@
 #include "Levels/Ch05/ATCoreMechanismRing.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATCoreController::AATCoreController()
@@ -220,7 +221,7 @@ void AATCoreController::OnRep_BayOpenTime()
 		SetActorTickEnabled(true);
 		if (MechanismUnlockSound)
 		{
-			UGameplayStatics::PlaySoundAtLocation(this, MechanismUnlockSound, GetActorLocation());
+			UATAudioSubsystem::PlayWorldSFX(this, MechanismUnlockSound, GetActorLocation());
 		}
 	}
 }
@@ -232,7 +233,7 @@ void AATCoreController::OnRep_GlassRiseTime()
 		SetActorTickEnabled(true);
 		if (MechanismUnlockSound)
 		{
-			UGameplayStatics::PlaySoundAtLocation(this, MechanismUnlockSound, GetActorLocation());
+			UATAudioSubsystem::PlayWorldSFX(this, MechanismUnlockSound, GetActorLocation());
 		}
 	}
 }

@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATPowerDistributor::AATPowerDistributor()
@@ -121,7 +122,7 @@ void AATPowerDistributor::HandlePowerAllocationChanged(EATPowerAllocation NewAll
 
 	if (SwitchSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, SwitchSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, SwitchSound, GetActorLocation());
 	}
 }
 

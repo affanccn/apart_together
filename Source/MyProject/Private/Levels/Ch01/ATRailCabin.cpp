@@ -14,6 +14,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATRailCabin::AATRailCabin()
@@ -204,13 +205,14 @@ void AATRailCabin::OnRep_MovementState()
 	{
 		USoundBase* LiftSound = CabinMoveSound
 			? CabinMoveSound.Get()
-			: LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
+			: UATAudioSubsystem::GetOrLoadSoundCached(this, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
 		if (LiftSound)
 		{
-			UGameplayStatics::PlaySound2D(
+			UATAudioSubsystem::PlayWorldSFX(
 				this,
 				LiftSound,
-				0.78f * AATPlayerController::GetGlobalMasterVolume(),
+				GetActorLocation(),
+				0.78f,
 				0.85f);
 		}
 	}

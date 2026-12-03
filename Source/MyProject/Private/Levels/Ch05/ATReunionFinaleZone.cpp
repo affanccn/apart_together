@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATReunionFinaleZone::AATReunionFinaleZone()
@@ -233,7 +234,7 @@ void AATReunionFinaleZone::OnRep_GateOpenStart()
 
 	if (GateOpenStartServerTime >= 0.0 && GateOpenSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, GateOpenSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, GateOpenSound, GetActorLocation());
 	}
 }
 

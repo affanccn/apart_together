@@ -8,6 +8,7 @@
 #include "Levels/Ch01/ATRailCabin.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATSyncedLever::AATSyncedLever()
@@ -235,11 +236,11 @@ void AATSyncedLever::OnRep_LeverState()
 
 	if (LeverState == EATLeverState::PullingResistance && ResistanceSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, ResistanceSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, ResistanceSound, GetActorLocation());
 	}
 	else if (LeverState == EATLeverState::LockedSynced && LockedSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, LockedSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, LockedSound, GetActorLocation());
 	}
 }
 

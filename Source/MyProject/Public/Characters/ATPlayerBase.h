@@ -95,12 +95,19 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayInteractGesture();
 
+	UFUNCTION(Server, Unreliable)
+	void Server_NotifyFootstep(FVector_NetQuantize FootLocation, uint8 SurfaceType, float Pitch);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayFootstep3D(FVector_NetQuantize FootLocation, uint8 SurfaceType, float Pitch);
+
 	float GetInteractGestureAlpha() const;
 	float GetLandingImpactAlpha() const;
 
 protected:
 	void UpdatePartnerPresenceVisuals();
 	void RefreshActorTickState();
+	uint8 DetectFootstepSurfaceType() const;
 
 	UFUNCTION()
 	void HandleWalkieTransmittingChanged(bool bTransmitting);

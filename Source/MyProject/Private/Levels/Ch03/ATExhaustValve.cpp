@@ -9,6 +9,7 @@
 #include "Levels/Ch03/ATSteamTrapRoom.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 AATExhaustValve::AATExhaustValve()
 {
@@ -95,7 +96,7 @@ void AATExhaustValve::Interact_Implementation(APawn* InstigatorPawn)
 			TargetTrapRoom->TriggerWrongValveLockoutAuthority(3.0f);
 			if (WrongValveSound)
 			{
-				UGameplayStatics::PlaySoundAtLocation(this, WrongValveSound, GetActorLocation());
+				Multicast_PlayWrongValveSound();
 			}
 			if (AATGameState* GS = GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr)
 			{
@@ -112,6 +113,14 @@ void AATExhaustValve::Interact_Implementation(APawn* InstigatorPawn)
 	OnRep_TurnCount();
 }
 
+void AATExhaustValve::Multicast_PlayWrongValveSound_Implementation()
+{
+	if (WrongValveSound)
+	{
+		UATAudioSubsystem::PlayWorldSFX(this, WrongValveSound, GetActorLocation());
+	}
+}
+
 void AATExhaustValve::OnRep_TurnCount()
 {
 	RefreshValveVisual(true);
@@ -126,6 +135,6 @@ void AATExhaustValve::RefreshValveVisual(bool bPlaySound)
 
 	if (bPlaySound && ValveTurnSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, ValveTurnSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, ValveTurnSound, GetActorLocation());
 	}
 }

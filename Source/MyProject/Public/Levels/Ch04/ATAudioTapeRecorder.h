@@ -28,6 +28,9 @@ public:
 	virtual void Interact_Implementation(APawn* InstigatorPawn) override;
 
 protected:
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayTapeSound();
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Ch04")
 	bool bHasBeenPlayed = false;
 

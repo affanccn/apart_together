@@ -8,6 +8,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 AATDialWheel::AATDialWheel()
 {
@@ -140,6 +141,6 @@ void AATDialWheel::RefreshVisualState(bool bPlayTurnSound)
 
 	if (bPlayTurnSound && TurnSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, TurnSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, TurnSound, GetActorLocation());
 	}
 }

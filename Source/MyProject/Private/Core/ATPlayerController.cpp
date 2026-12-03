@@ -91,7 +91,7 @@ void AATPlayerController::BeginPlay()
 	{
 		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
 		{
-			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalAmbientVolume);
+			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalSFXVolume, GlobalAmbientVolume);
 		}
 	}
 	StartChapterAmbientAudio();
@@ -467,7 +467,6 @@ void AATPlayerController::OnWalkiePressed()
 	}
 
 	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Pressed (Pawn=%s)"), *GetNameSafe(GetPawn()));
-	PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Sci-Fi_Interface_8-1_Cue.Sci-Fi_Interface_8-1_Cue"), 0.28f, 1.18f);
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
@@ -480,10 +479,6 @@ void AATPlayerController::OnWalkiePressed()
 void AATPlayerController::OnWalkieReleased()
 {
 	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Released (Pawn=%s)"), *GetNameSafe(GetPawn()));
-	if (!IsGameplayInputBlockedByOverlay())
-	{
-		PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Sci-Fi_Interface_8-1_Cue.Sci-Fi_Interface_8-1_Cue"), 0.22f, 0.86f);
-	}
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
@@ -841,10 +836,7 @@ void AATPlayerController::PlayUISound(const TCHAR* AssetPath, float Volume, floa
 		return;
 	}
 
-	if (USoundBase* Sound = LoadObject<USoundBase>(nullptr, AssetPath))
-	{
-		UGameplayStatics::PlaySound2D(this, Sound, Volume * GlobalMasterVolume, Pitch);
-	}
+	UATAudioSubsystem::PlayUISFX(this, AssetPath, Volume, Pitch);
 }
 
 void AATPlayerController::StartChapterAmbientAudio()
@@ -970,7 +962,46 @@ void AATPlayerController::ApplyMasterVolume(float NewVolume)
 	{
 		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
 		{
-			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalAmbientVolume);
+			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalSFXVolume, GlobalAmbientVolume);
+		}
+	}
+	SaveProfileToDisk();
+}
+
+void AATPlayerController::ApplyMusicVolume(float NewVolume)
+{
+	GlobalMusicVolume = FMath::Clamp(NewVolume, 0.0f, 1.0f);
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
+		{
+			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalSFXVolume, GlobalAmbientVolume);
+		}
+	}
+	SaveProfileToDisk();
+}
+
+void AATPlayerController::ApplySFXVolume(float NewVolume)
+{
+	GlobalSFXVolume = FMath::Clamp(NewVolume, 0.0f, 1.0f);
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
+		{
+			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalSFXVolume, GlobalAmbientVolume);
+		}
+	}
+	SaveProfileToDisk();
+}
+
+void AATPlayerController::ApplyAmbientVolume(float NewVolume)
+{
+	GlobalAmbientVolume = FMath::Clamp(NewVolume, 0.0f, 1.0f);
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UATAudioSubsystem* AudioSub = GI->GetSubsystem<UATAudioSubsystem>())
+		{
+			AudioSub->ApplyMixVolumes(GlobalMusicVolume, GlobalSFXVolume, GlobalAmbientVolume);
 		}
 	}
 	SaveProfileToDisk();

@@ -17,9 +17,11 @@
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 #include "MyProject.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "Systems/Interaction/ATInteractionComponent.h"
 #include "Systems/Notebook/ATNotebookComponent.h"
 #include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
@@ -291,6 +293,83 @@ void AATPlayerBase::Landed(const FHitResult &Hit) {
     LastLandingWorldTime = World->GetTimeSeconds();
     const float FallSpeed = FMath::Max(0.0f, -GetVelocity().Z);
     LastLandingStrength = FMath::Clamp(FallSpeed / 550.0f, 0.25f, 1.0f);
+
+    if (IsLocallyControlled() && FallSpeed > 260.0f) {
+      const uint8 SurfaceType = DetectFootstepSurfaceType();
+      const FVector FootLoc = GetActorLocation() - FVector(0.0f, 0.0f, 84.0f);
+      const float Pitch = FMath::FRandRange(0.84f, 0.96f);
+      const float Vol = FMath::Lerp(0.20f, 0.38f, LastLandingStrength);
+      UATAudioSubsystem::PlayFootstep3D(this, SurfaceType, FootLoc, Vol, Pitch);
+      Server_NotifyFootstep(FootLoc, SurfaceType, Pitch);
+    }
+  }
+}
+
+uint8 AATPlayerBase::DetectFootstepSurfaceType() const {
+  const UWorld *World = GetWorld();
+  if (!World) {
+    return 0;
+  }
+
+  FHitResult Hit;
+  FCollisionQueryParams Params(SCENE_QUERY_STAT(ATFootstepSurface), false, this);
+  const FVector Start = GetActorLocation();
+  const FVector End = Start - FVector(0.0f, 0.0f, 145.0f);
+  if (!World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params)) {
+    return 0;
+  }
+
+  FString SurfaceTokens;
+  if (const UPrimitiveComponent *Comp = Hit.GetComponent()) {
+    if (const UMaterialInterface *Mat = Comp->GetMaterial(0)) {
+      SurfaceTokens += Mat->GetName().ToLower();
+      SurfaceTokens += TEXT(" ");
+    }
+    SurfaceTokens += Comp->GetName().ToLower();
+    SurfaceTokens += TEXT(" ");
+  }
+  if (const AActor *HitActor = Hit.GetActor()) {
+    SurfaceTokens += HitActor->GetName().ToLower();
+  }
+
+  if (SurfaceTokens.Contains(TEXT("glass")) ||
+      SurfaceTokens.Contains(TEXT("water")) ||
+      SurfaceTokens.Contains(TEXT("crystal")) ||
+      SurfaceTokens.Contains(TEXT("window"))) {
+    return 3; // Glass
+  }
+  if (SurfaceTokens.Contains(TEXT("metal")) ||
+      SurfaceTokens.Contains(TEXT("iron")) ||
+      SurfaceTokens.Contains(TEXT("brass")) ||
+      SurfaceTokens.Contains(TEXT("steel")) ||
+      SurfaceTokens.Contains(TEXT("gear")) ||
+      SurfaceTokens.Contains(TEXT("pipe")) ||
+      SurfaceTokens.Contains(TEXT("rail")) ||
+      SurfaceTokens.Contains(TEXT("grate")) ||
+      SurfaceTokens.Contains(TEXT("bridge")) ||
+      SurfaceTokens.Contains(TEXT("cabin")) ||
+      SurfaceTokens.Contains(TEXT("cylinder"))) {
+    return 1; // Metal
+  }
+  if (SurfaceTokens.Contains(TEXT("wood")) ||
+      SurfaceTokens.Contains(TEXT("plank")) ||
+      SurfaceTokens.Contains(TEXT("crate")) ||
+      SurfaceTokens.Contains(TEXT("timber"))) {
+    return 2; // Wood
+  }
+
+  return 0; // Stone / Default
+}
+
+void AATPlayerBase::Server_NotifyFootstep_Implementation(
+    FVector_NetQuantize FootLocation, uint8 SurfaceType, float Pitch) {
+  Multicast_PlayFootstep3D(FootLocation, SurfaceType, FMath::Clamp(Pitch, 0.7f, 1.4f));
+}
+
+void AATPlayerBase::Multicast_PlayFootstep3D_Implementation(
+    FVector_NetQuantize FootLocation, uint8 SurfaceType, float Pitch) {
+  if (!IsLocallyControlled()) {
+    UATAudioSubsystem::PlayFootstep3D(this, SurfaceType, FootLocation, 0.24f, Pitch);
   }
 }
 
@@ -472,12 +551,10 @@ void AATPlayerBase::OnRep_LanternEnabled() {
   UpdatePartnerPresenceVisuals();
 
   if (bLanternAudioInitialized && IsLocallyControlled()) {
-    if (USoundBase *ClickSfx = LoadObject<USoundBase>(
-            nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Interface_1-1_Cue.Interface_1-1_Cue"))) {
-      UGameplayStatics::PlaySound2D(this, ClickSfx,
-                                    0.34f * AATPlayerController::GetGlobalMasterVolume(),
-                                    bLanternEnabled ? 1.12f : 0.88f);
-    }
+    UATAudioSubsystem::PlayUISFX(
+        this,
+        TEXT("/Game/Free_Sounds_Pack/cue/Interface_1-1_Cue.Interface_1-1_Cue"),
+        0.34f, bLanternEnabled ? 1.12f : 0.88f);
   }
 }
 
@@ -545,8 +622,9 @@ void AATPlayerBase::Tick(float DeltaTime) {
     if (LedgeStrainSound &&
         (TimeSec - LastStrainSoundLocalTime) >= PulseInterval) {
       LastStrainSoundLocalTime = TimeSec;
-      UGameplayStatics::PlaySound2D(this, LedgeStrainSound,
-                                    FMath::Lerp(0.45f, 1.0f, Fatigue));
+      UGameplayStatics::PlaySound2D(
+          this, LedgeStrainSound,
+          FMath::Lerp(0.45f, 1.0f, Fatigue) * AATPlayerController::GetGlobalSFXVolume());
     }
   } else if (bInSteamTrap && IsLocallyControlled() && FirstPersonCamera) {
     const UWorld *World = GetWorld();
@@ -577,8 +655,9 @@ void AATPlayerBase::Tick(float DeltaTime) {
     if (SteamTrapPulseSound &&
         (TimeSec - LastSteamPulseLocalTime) >= PulseInterval) {
       LastSteamPulseLocalTime = TimeSec;
-      UGameplayStatics::PlaySound2D(this, SteamTrapPulseSound,
-                                    FMath::Lerp(0.40f, 1.0f, Fatigue));
+      UGameplayStatics::PlaySound2D(
+          this, SteamTrapPulseSound,
+          FMath::Lerp(0.40f, 1.0f, Fatigue) * AATPlayerController::GetGlobalSFXVolume());
     }
   } else if (IsLocallyControlled() && FirstPersonCamera) {
     InteractKickAlpha = FMath::FInterpTo(InteractKickAlpha, 0.0f, DeltaTime, 12.0f);
@@ -606,13 +685,11 @@ void AATPlayerBase::Tick(float DeltaTime) {
       FootstepTimer -= DeltaTime;
       if (FootstepTimer <= 0.0f) {
         FootstepTimer = FMath::Lerp(0.56f, 0.38f, SpeedRatio);
-        if (USoundBase *StepSfx = LoadObject<USoundBase>(
-                nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Rock_Impact_11_Cue.Rock_Impact_11_Cue"))) {
-          UGameplayStatics::PlaySound2D(
-              this, StepSfx,
-              0.14f * AATPlayerController::GetGlobalMasterVolume(),
-              FMath::FRandRange(0.88f, 1.14f));
-        }
+        const uint8 SurfaceType = DetectFootstepSurfaceType();
+        const FVector FootLoc = GetActorLocation() - FVector(0.0f, 0.0f, 84.0f);
+        const float Pitch = FMath::FRandRange(0.88f, 1.14f);
+        UATAudioSubsystem::PlayFootstep3D(this, SurfaceType, FootLoc, 0.22f, Pitch);
+        Server_NotifyFootstep(FootLoc, SurfaceType, Pitch);
       }
     } else {
       FootstepTimer = 0.08f;

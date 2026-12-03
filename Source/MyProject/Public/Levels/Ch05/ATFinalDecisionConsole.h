@@ -38,6 +38,9 @@ protected:
 	UFUNCTION()
 	void HandleChapter5StageChanged(EATChapter5Stage NewStage);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayPressSound();
+
 	void RefreshDisplay(EATChapter5Stage Stage, float RemainingSeconds, float BalanceProgress);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")

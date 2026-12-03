@@ -12,6 +12,7 @@
 #include "Levels/Ch02/ATRescuePlatform.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATCollapsibleBridge::AATCollapsibleBridge()
@@ -233,7 +234,7 @@ void AATCollapsibleBridge::OnRep_BridgeState()
 
 	if (BridgeState == EATBridgeState::Collapsing && CollapseSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, CollapseSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, CollapseSound, GetActorLocation());
 	}
 }
 

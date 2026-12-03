@@ -10,6 +10,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "MyProject.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 UATInteractionComponent::UATInteractionComponent()
 {
@@ -100,14 +101,11 @@ void UATInteractionComponent::TryInteract()
 	AActor* TargetActor = CurrentFocusedActor.Get();
 	if (TargetActor && TargetActor->Implements<UATInteractableInterface>())
 	{
-		if (USoundBase* InteractClick = LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Interface_1-1_Cue.Interface_1-1_Cue")))
-		{
-			UGameplayStatics::PlaySound2D(
-				this,
-				InteractClick,
-				0.28f * AATPlayerController::GetGlobalMasterVolume(),
-				1.05f);
-		}
+		UATAudioSubsystem::PlayUISFX(
+			this,
+			TEXT("/Game/Free_Sounds_Pack/cue/Interface_1-1_Cue.Interface_1-1_Cue"),
+			0.28f,
+			1.05f);
 		if (AATPlayerBase* ATPlayer = Cast<AATPlayerBase>(OwnerPawn))
 		{
 			ATPlayer->TriggerLocalInteractKick();

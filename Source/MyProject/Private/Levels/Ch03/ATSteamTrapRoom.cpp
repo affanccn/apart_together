@@ -12,6 +12,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATSteamTrapRoom::AATSteamTrapRoom()
@@ -281,11 +282,11 @@ void AATSteamTrapRoom::OnRep_TrapState()
 
 	if (TrapState == EATSteamTrapState::Active && DoorSlamSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, DoorSlamSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, DoorSlamSound, GetActorLocation());
 	}
 	else if (TrapState == EATSteamTrapState::Disarmed && VentReleaseSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, VentReleaseSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, VentReleaseSound, GetActorLocation());
 	}
 }
 

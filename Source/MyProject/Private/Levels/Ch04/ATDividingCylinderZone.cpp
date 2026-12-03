@@ -11,6 +11,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 AATDividingCylinderZone::AATDividingCylinderZone()
 {
@@ -182,7 +183,7 @@ void AATDividingCylinderZone::OnRep_RiseState()
 
 	if (bIsRising && RiseSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, RiseSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, RiseSound, GetActorLocation());
 	}
 }
 

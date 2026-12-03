@@ -7,6 +7,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "Systems/Notebook/ATNotebookComponent.h"
 
 AATAudioTapeRecorder::AATAudioTapeRecorder()
@@ -45,7 +46,7 @@ void AATAudioTapeRecorder::Interact_Implementation(APawn* InstigatorPawn)
 
 	if (TapePlaySound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, TapePlaySound, GetActorLocation());
+		Multicast_PlayTapeSound();
 	}
 
 	AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(InstigatorPawn);
@@ -72,5 +73,13 @@ void AATAudioTapeRecorder::Interact_Implementation(APawn* InstigatorPawn)
 		{
 			GS->MarkCh04TapeHeardAuthority(PlayerCharacter->GetPlayerRole());
 		}
+	}
+}
+
+void AATAudioTapeRecorder::Multicast_PlayTapeSound_Implementation()
+{
+	if (TapePlaySound)
+	{
+		UATAudioSubsystem::PlayWorldSFX(this, TapePlaySound, GetActorLocation());
 	}
 }

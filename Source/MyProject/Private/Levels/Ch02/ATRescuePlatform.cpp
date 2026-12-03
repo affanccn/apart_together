@@ -12,6 +12,7 @@
 #include "Levels/Ch02/ATSteamValve.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
 
 AATRescuePlatform::AATRescuePlatform()
@@ -135,7 +136,7 @@ void AATRescuePlatform::OnRep_PlatformMovement()
 
 	if (bIsMoving && MoveSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, MoveSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, MoveSound, GetActorLocation());
 	}
 }
 
@@ -169,7 +170,7 @@ void AATRescuePlatform::Tick(float DeltaTime)
 
 		if (ArrivedSound)
 		{
-			UGameplayStatics::PlaySoundAtLocation(this, ArrivedSound, GetActorLocation());
+			UATAudioSubsystem::PlayWorldSFX(this, ArrivedSound, GetActorLocation());
 		}
 
 		if (HasAuthority())

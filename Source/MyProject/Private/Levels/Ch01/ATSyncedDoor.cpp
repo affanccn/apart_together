@@ -7,6 +7,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 AATSyncedDoor::AATSyncedDoor()
 {
@@ -60,13 +61,14 @@ void AATSyncedDoor::OnRep_IsOpen()
 
 	USoundBase* Sound = DoorMoveSound
 		? DoorMoveSound.Get()
-		: LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
+		: UATAudioSubsystem::GetOrLoadSoundCached(this, TEXT("/Game/Free_Sounds_Pack/cue/Door_Open_4-1_Cue.Door_Open_4-1_Cue"));
 	if (Sound)
 	{
-		UGameplayStatics::PlaySound2D(
+		UATAudioSubsystem::PlayWorldSFX(
 			this,
 			Sound,
-			0.85f * AATPlayerController::GetGlobalMasterVolume(),
+			GetActorLocation(),
+			0.85f,
 			bIsOpen ? 1.0f : 0.85f);
 	}
 }

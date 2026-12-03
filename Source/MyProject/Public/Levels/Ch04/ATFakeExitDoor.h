@@ -34,6 +34,9 @@ protected:
 	void OnTrapBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
 		UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayRejectSound();
+
 	void ExecuteRejectionRespawnForPlayer(TWeakObjectPtr<AATPlayerBase> WeakPlayer);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")

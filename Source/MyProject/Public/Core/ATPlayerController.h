@@ -81,6 +81,9 @@ public:
 
 	void ApplyMouseSensitivity(float NewSensitivity);
 	void ApplyMasterVolume(float NewVolume);
+	void ApplyMusicVolume(float NewVolume);
+	void ApplySFXVolume(float NewVolume);
+	void ApplyAmbientVolume(float NewVolume);
 	void ApplyGraphicsPreset(int32 PresetIndex);
 	void HostCoopSession();
 	void JoinCoopSession(const FString& IPAddress);

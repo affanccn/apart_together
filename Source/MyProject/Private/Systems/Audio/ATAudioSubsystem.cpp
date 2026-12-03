@@ -2,20 +2,83 @@
 
 #include "Systems/Audio/ATAudioSubsystem.h"
 #include "Components/AudioComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "MyProject.h"
+#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
+#include "Sound/SoundClass.h"
+#include "Sound/SoundConcurrency.h"
+#include "Sound/SoundMix.h"
+
+namespace ATAudioDefaults
+{
+	static const TCHAR* StoneFootstepCue = TEXT("/Game/Free_Sounds_Pack/cue/Rock_Impact_11_Cue.Rock_Impact_11_Cue");
+	static const TCHAR* MetalFootstepCue = TEXT("/Game/Free_Sounds_Pack/cue/Shield_Metal_Impact_1-3_Cue.Shield_Metal_Impact_1-3_Cue");
+	static const TCHAR* WoodFootstepCue = TEXT("/Game/Free_Sounds_Pack/cue/Wood_Move_2-1_Cue.Wood_Move_2-1_Cue");
+	static const TCHAR* GlassFootstepCue = TEXT("/Game/Free_Sounds_Pack/cue/Hit_Generic_2-1_Cue.Hit_Generic_2-1_Cue");
+}
 
 void UATAudioSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+
+	Mechanical3DAttenuation = NewObject<USoundAttenuation>(this);
+	if (Mechanical3DAttenuation)
+	{
+		Mechanical3DAttenuation->Attenuation.bAttenuate = true;
+		Mechanical3DAttenuation->Attenuation.bSpatialize = true;
+		Mechanical3DAttenuation->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+		Mechanical3DAttenuation->Attenuation.AttenuationShapeExtents = FVector(260.0f, 0.0f, 0.0f);
+		Mechanical3DAttenuation->Attenuation.FalloffDistance = 1750.0f;
+		Mechanical3DAttenuation->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::Logarithmic;
+	}
+
+	Footstep3DAttenuation = NewObject<USoundAttenuation>(this);
+	if (Footstep3DAttenuation)
+	{
+		Footstep3DAttenuation->Attenuation.bAttenuate = true;
+		Footstep3DAttenuation->Attenuation.bSpatialize = true;
+		Footstep3DAttenuation->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+		Footstep3DAttenuation->Attenuation.AttenuationShapeExtents = FVector(120.0f, 0.0f, 0.0f);
+		Footstep3DAttenuation->Attenuation.FalloffDistance = 950.0f;
+		Footstep3DAttenuation->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::Logarithmic;
+	}
+
+	SharedMechanicalConcurrency = NewObject<USoundConcurrency>(this);
+	if (SharedMechanicalConcurrency)
+	{
+		SharedMechanicalConcurrency->Concurrency.MaxCount = 4;
+		SharedMechanicalConcurrency->Concurrency.ResolutionRule = EMaxConcurrentResolutionRule::StopOldest;
+	}
+
+	SharedFootstepConcurrency = NewObject<USoundConcurrency>(this);
+	if (SharedFootstepConcurrency)
+	{
+		SharedFootstepConcurrency->Concurrency.MaxCount = 3;
+		SharedFootstepConcurrency->Concurrency.ResolutionRule = EMaxConcurrentResolutionRule::StopOldest;
+	}
+
+	auto TryLoadMixObj = []<typename T>(const TCHAR* ObjectPath) -> T*
+	{
+		const FString ObjStr(ObjectPath);
+		int32 DotIdx = INDEX_NONE;
+		const FString PkgStr = ObjStr.FindChar(TEXT('.'), DotIdx) ? ObjStr.Left(DotIdx) : ObjStr;
+		return FPackageName::DoesPackageExist(PkgStr) ? LoadObject<T>(nullptr, ObjectPath) : nullptr;
+	};
+
+	OptionalUserSoundMix = TryLoadMixObj.template operator()<USoundMix>(TEXT("/Game/ApartTogether/Audio/SM_UserVolumes.SM_UserVolumes"));
+	OptionalMusicClass = TryLoadMixObj.template operator()<USoundClass>(TEXT("/Game/ApartTogether/Audio/SC_Music.SC_Music"));
+	OptionalSFXClass = TryLoadMixObj.template operator()<USoundClass>(TEXT("/Game/ApartTogether/Audio/SC_SFX.SC_SFX"));
+	OptionalAmbientClass = TryLoadMixObj.template operator()<USoundClass>(TEXT("/Game/ApartTogether/Audio/SC_Ambient.SC_Ambient"));
 }
 
 void UATAudioSubsystem::Deinitialize()
 {
 	StopAllAudio();
+	SoundCache.Reset();
 	Super::Deinitialize();
 }
 
@@ -123,7 +186,7 @@ void UATAudioSubsystem::PlayChapterAmbient(int32 ChapterIndex, const FString& Ma
 		break;
 	}
 
-	if (USoundBase* AmbientSound = LoadObject<USoundBase>(nullptr, CuePath))
+	if (USoundBase* AmbientSound = GetOrLoadSound(CuePath))
 	{
 		const float EffectiveVol = AmbientBaseVolume * AmbientMixScale * PauseDuckMultiplier;
 		AmbientComp = UGameplayStatics::SpawnSound2D(World, AmbientSound, EffectiveVol, PitchMultiplier);
@@ -219,7 +282,7 @@ void UATAudioSubsystem::SetTensionLayerActive(bool bActive, float Intensity)
 
 	if (!TensionAsset)
 	{
-		TensionAsset = LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Ambient_Wind_Loop_1_Cue.Ambient_Wind_Loop_1_Cue"));
+		TensionAsset = GetOrLoadSound(TEXT("/Game/Free_Sounds_Pack/cue/Ambient_Wind_Loop_1_Cue.Ambient_Wind_Loop_1_Cue"));
 	}
 
 	if (TensionAsset && !IsValid(TensionComp))
@@ -250,7 +313,7 @@ void UATAudioSubsystem::PlayStoryStinger(const UObject* WorldContextObject, FNam
 	USoundBase* Sound = TryLoadOptionalProjectSound(CustomPath, bExists);
 	if (!Sound)
 	{
-		Sound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Magical_Interface_5-1_Cue.Magical_Interface_5-1_Cue"));
+		Sound = GetOrLoadSound(TEXT("/Game/Free_Sounds_Pack/cue/Magical_Interface_5-1_Cue.Magical_Interface_5-1_Cue"));
 	}
 
 	if (Sound)
@@ -259,9 +322,205 @@ void UATAudioSubsystem::PlayStoryStinger(const UObject* WorldContextObject, FNam
 	}
 }
 
-void UATAudioSubsystem::ApplyMixVolumes(float InMusicVolume, float InAmbientVolume)
+USoundBase* UATAudioSubsystem::GetOrLoadSound(const TCHAR* ObjectPath)
+{
+	if (!ObjectPath || ObjectPath[0] == TEXT('\0'))
+	{
+		return nullptr;
+	}
+
+	const FString Key(ObjectPath);
+	if (const TObjectPtr<USoundBase>* Cached = SoundCache.Find(Key))
+	{
+		if (IsValid(*Cached))
+		{
+			return Cached->Get();
+		}
+	}
+
+	if (USoundBase* Loaded = LoadObject<USoundBase>(nullptr, ObjectPath))
+	{
+		SoundCache.Add(Key, Loaded);
+		return Loaded;
+	}
+
+	return nullptr;
+}
+
+UATAudioSubsystem* UATAudioSubsystem::Get(const UObject* WorldContextObject)
+{
+	if (!WorldContextObject)
+	{
+		return nullptr;
+	}
+
+	if (UGameInstance* GI = UGameplayStatics::GetGameInstance(WorldContextObject))
+	{
+		return GI->GetSubsystem<UATAudioSubsystem>();
+	}
+	return nullptr;
+}
+
+USoundBase* UATAudioSubsystem::GetOrLoadSoundCached(const UObject* WorldContextObject, const TCHAR* ObjectPath)
+{
+	if (UATAudioSubsystem* Sub = Get(WorldContextObject))
+	{
+		return Sub->GetOrLoadSound(ObjectPath);
+	}
+	return ObjectPath ? LoadObject<USoundBase>(nullptr, ObjectPath) : nullptr;
+}
+
+void UATAudioSubsystem::PlayUISFX(const UObject* WorldContextObject, const TCHAR* AssetPath, float Volume, float Pitch)
+{
+	const UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	if (!World || World->GetNetMode() == NM_DedicatedServer || !AssetPath)
+	{
+		return;
+	}
+
+	UATAudioSubsystem* Sub = Get(WorldContextObject);
+	USoundBase* Sound = Sub ? Sub->GetOrLoadSound(AssetPath) : LoadObject<USoundBase>(nullptr, AssetPath);
+	if (!Sound)
+	{
+		return;
+	}
+
+	const float MixScale = Sub ? Sub->SFXMixScale : 1.0f;
+	const float FinalVol = FMath::Max(0.0f, Volume * MixScale);
+	if (FinalVol > KINDA_SMALL_NUMBER)
+	{
+		UGameplayStatics::PlaySound2D(WorldContextObject, Sound, FinalVol, Pitch);
+	}
+}
+
+void UATAudioSubsystem::PlayWorldSFX(const UObject* WorldContextObject, USoundBase* Sound, const FVector& Location, float Volume, float Pitch)
+{
+	const UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	if (!World || World->GetNetMode() == NM_DedicatedServer || !Sound)
+	{
+		return;
+	}
+
+	UATAudioSubsystem* Sub = Get(WorldContextObject);
+	const float MixScale = Sub ? Sub->SFXMixScale : 1.0f;
+	const float FinalVol = FMath::Max(0.0f, Volume * MixScale);
+	if (FinalVol <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+
+	UGameplayStatics::PlaySoundAtLocation(
+		WorldContextObject,
+		Sound,
+		Location,
+		FinalVol,
+		Pitch,
+		0.0f,
+		Sub ? Sub->Mechanical3DAttenuation.Get() : nullptr,
+		Sub ? Sub->SharedMechanicalConcurrency.Get() : nullptr);
+}
+
+void UATAudioSubsystem::PlayWorldSFXByPath(const UObject* WorldContextObject, const TCHAR* AssetPath, const FVector& Location, float Volume, float Pitch)
+{
+	if (!AssetPath)
+	{
+		return;
+	}
+
+	if (USoundBase* Sound = GetOrLoadSoundCached(WorldContextObject, AssetPath))
+	{
+		PlayWorldSFX(WorldContextObject, Sound, Location, Volume, Pitch);
+	}
+}
+
+void UATAudioSubsystem::PlayFootstep3D(const UObject* WorldContextObject, uint8 SurfaceType, const FVector& Location, float Volume, float Pitch)
+{
+	const UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
+	if (!World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	const TCHAR* CuePath = ATAudioDefaults::StoneFootstepCue;
+	float AdjustedPitch = Pitch;
+	float AdjustedVolume = Volume;
+	switch (SurfaceType)
+	{
+	case 1: // Metal
+		CuePath = ATAudioDefaults::MetalFootstepCue;
+		AdjustedPitch *= 1.08f;
+		AdjustedVolume *= 0.85f;
+		break;
+	case 2: // Wood
+		CuePath = ATAudioDefaults::WoodFootstepCue;
+		AdjustedPitch *= 1.02f;
+		break;
+	case 3: // Glass / Crystal
+		CuePath = ATAudioDefaults::GlassFootstepCue;
+		AdjustedPitch *= 1.24f;
+		AdjustedVolume *= 0.80f;
+		break;
+	default:
+		break;
+	}
+
+	UATAudioSubsystem* Sub = Get(WorldContextObject);
+	USoundBase* Sound = Sub ? Sub->GetOrLoadSound(CuePath) : LoadObject<USoundBase>(nullptr, CuePath);
+	if (!Sound)
+	{
+		return;
+	}
+
+	const float MixScale = Sub ? Sub->SFXMixScale : 1.0f;
+	const float FinalVol = FMath::Max(0.0f, AdjustedVolume * MixScale);
+	if (FinalVol <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+
+	UGameplayStatics::PlaySoundAtLocation(
+		WorldContextObject,
+		Sound,
+		Location,
+		FinalVol,
+		AdjustedPitch,
+		0.0f,
+		Sub ? Sub->Footstep3DAttenuation.Get() : nullptr,
+		Sub ? Sub->SharedFootstepConcurrency.Get() : nullptr);
+}
+
+void UATAudioSubsystem::RefreshOptionalSoundMixOverrides()
+{
+	UWorld* World = GetWorld();
+	if (!World || !OptionalUserSoundMix)
+	{
+		return;
+	}
+
+	if (!bSoundMixPushed)
+	{
+		UGameplayStatics::PushSoundMixModifier(World, OptionalUserSoundMix);
+		bSoundMixPushed = true;
+	}
+
+	if (OptionalMusicClass)
+	{
+		UGameplayStatics::SetSoundMixClassOverride(World, OptionalUserSoundMix, OptionalMusicClass, MusicMixScale, 1.0f, 0.1f, true);
+	}
+	if (OptionalSFXClass)
+	{
+		UGameplayStatics::SetSoundMixClassOverride(World, OptionalUserSoundMix, OptionalSFXClass, SFXMixScale, 1.0f, 0.1f, true);
+	}
+	if (OptionalAmbientClass)
+	{
+		UGameplayStatics::SetSoundMixClassOverride(World, OptionalUserSoundMix, OptionalAmbientClass, AmbientMixScale, 1.0f, 0.1f, true);
+	}
+}
+
+void UATAudioSubsystem::ApplyMixVolumes(float InMusicVolume, float InSFXVolume, float InAmbientVolume)
 {
 	MusicMixScale = FMath::Clamp(InMusicVolume, 0.0f, 1.0f);
+	SFXMixScale = FMath::Clamp(InSFXVolume, 0.0f, 1.0f);
 	AmbientMixScale = FMath::Clamp(InAmbientVolume, 0.0f, 1.0f);
 
 	if (IsValid(AmbientComp) && AmbientComp->IsPlaying())
@@ -272,6 +531,12 @@ void UATAudioSubsystem::ApplyMixVolumes(float InMusicVolume, float InAmbientVolu
 	{
 		MusicComp->SetVolumeMultiplier(MusicBaseVolume * MusicMixScale * PauseDuckMultiplier);
 	}
+	if (IsValid(TensionComp) && TensionComp->IsPlaying())
+	{
+		TensionComp->SetVolumeMultiplier(0.22f * AmbientMixScale);
+	}
+
+	RefreshOptionalSoundMixOverrides();
 }
 
 void UATAudioSubsystem::StopAllAudio()

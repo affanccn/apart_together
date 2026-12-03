@@ -9,6 +9,7 @@
 #include "Levels/Ch01/ATSyncedDoor.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 AATDialPanel::AATDialPanel()
 {
@@ -81,13 +82,14 @@ void AATDialPanel::OnRep_Solved()
 	{
 		USoundBase* Sound = SolvedSound
 			? SolvedSound.Get()
-			: LoadObject<USoundBase>(nullptr, TEXT("/Game/Free_Sounds_Pack/cue/Magical_Interface_8-1_Cue.Magical_Interface_8-1_Cue"));
+			: UATAudioSubsystem::GetOrLoadSoundCached(this, TEXT("/Game/Free_Sounds_Pack/cue/Magical_Interface_8-1_Cue.Magical_Interface_8-1_Cue"));
 		if (Sound)
 		{
-			UGameplayStatics::PlaySound2D(
+			UATAudioSubsystem::PlayWorldSFX(
 				this,
 				Sound,
-				0.85f * AATPlayerController::GetGlobalMasterVolume(),
+				GetActorLocation(),
+				0.85f,
 				1.0f);
 		}
 	}

@@ -30,6 +30,9 @@ public:
 	virtual void Interact_Implementation(APawn* InstigatorPawn) override;
 
 protected:
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayTapeSound();
+
 	void OnDecisionStartTimer();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")

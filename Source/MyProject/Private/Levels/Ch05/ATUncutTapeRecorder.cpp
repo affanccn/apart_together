@@ -8,6 +8,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "Systems/Notebook/ATNotebookComponent.h"
 #include "TimerManager.h"
 
@@ -66,7 +67,7 @@ void AATUncutTapeRecorder::Interact_Implementation(APawn* InstigatorPawn)
 
 	if (TapePlaySound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, TapePlaySound, GetActorLocation());
+		Multicast_PlayTapeSound();
 	}
 
 	if (AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(InstigatorPawn))
@@ -120,5 +121,13 @@ void AATUncutTapeRecorder::OnDecisionStartTimer()
 		{
 			GS->StartCh05FinalDecisionAuthority();
 		}
+	}
+}
+
+void AATUncutTapeRecorder::Multicast_PlayTapeSound_Implementation()
+{
+	if (TapePlaySound)
+	{
+		UATAudioSubsystem::PlayWorldSFX(this, TapePlaySound, GetActorLocation());
 	}
 }

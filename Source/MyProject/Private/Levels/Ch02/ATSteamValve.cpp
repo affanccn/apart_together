@@ -9,6 +9,7 @@
 #include "Levels/Ch02/ATRotatingGear.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 
 AATSteamValve::AATSteamValve()
 {
@@ -182,6 +183,6 @@ void AATSteamValve::RefreshValveVisual(bool bPlaySound)
 
 	if (bPlaySound && ValveTurnSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, ValveTurnSound, GetActorLocation());
+		UATAudioSubsystem::PlayWorldSFX(this, ValveTurnSound, GetActorLocation());
 	}
 }

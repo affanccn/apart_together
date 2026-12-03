@@ -2,6 +2,7 @@
 
 #include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
 #include "Systems/WalkieTalkie/ATVoiceBackend.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "Core/ATGameState.h"
 #include "Core/ATPlayerState.h"
 #include "Engine/World.h"
@@ -97,6 +98,16 @@ void UATWalkieTalkieComponent::NotifyTransmittingStateChanged(bool bNewState)
 
 	bLastNotifiedTransmitting = bNewState;
 	OnTransmittingChanged.Broadcast(bNewState);
+
+	const UWorld* World = GetWorld();
+	if (World && World->GetNetMode() != NM_DedicatedServer)
+	{
+		UATAudioSubsystem::PlayUISFX(
+			this,
+			TEXT("/Game/Free_Sounds_Pack/cue/Sci-Fi_Interface_8-1_Cue.Sci-Fi_Interface_8-1_Cue"),
+			bNewState ? 0.26f : 0.20f,
+			bNewState ? 1.18f : 0.86f);
+	}
 }
 
 void UATWalkieTalkieComponent::StartTransmit()
