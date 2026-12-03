@@ -135,6 +135,7 @@ protected:
 	FReply HandleAdjustSFXVolumeClicked(float Delta);
 	FReply HandleAdjustAmbientVolumeClicked(float Delta);
 	FReply HandleSelectGraphicsPresetClicked(int32 PresetIndex);
+	FReply HandleSelectDifficultyClicked(int32 DifficultyIndex);
 	FReply HandleToggleReduceMotionClicked();
 	FReply HandleToggleInvertYClicked();
 	FReply HandleToggleWalkieModeClicked();
@@ -254,6 +255,8 @@ private:
 	TSharedPtr<STextBlock> RoleNameText;
 	TSharedPtr<STextBlock> RoleSubText;
 	TSharedPtr<STextBlock> RoleStatusText;
+	TSharedPtr<STextBlock> HUDExtraStatusText;
+	TSharedPtr<SProgressBar> StaminaProgressBar;
 	TSharedPtr<STextBlock> KeyLegendText;
 
 	TSharedPtr<SBorder> IntroBannerContainer;
@@ -332,6 +335,9 @@ private:
 	TSharedPtr<STextBlock> GfxLowText;
 	TSharedPtr<STextBlock> GfxMedText;
 	TSharedPtr<STextBlock> GfxHighText;
+	TSharedPtr<STextBlock> DiffEasyText;
+	TSharedPtr<STextBlock> DiffNormalText;
+	TSharedPtr<STextBlock> DiffHardText;
 	TSharedPtr<STextBlock> ReduceMotionValueText;
 	TSharedPtr<STextBlock> InvertYValueText;
 	TSharedPtr<STextBlock> WalkieModeValueText;
@@ -359,6 +365,7 @@ private:
 	float SubtitleAlpha = 0.0f;
 	float SubtitleTimeRemaining = 0.0f;
 	FString LastSubtitleKey;
+	FString LastHUDExtraStatusKey;
 	TArray<FATQueuedSubtitle> SubtitleQueue;
 	FDelegateHandle NetworkErrorDelegateHandle;
 

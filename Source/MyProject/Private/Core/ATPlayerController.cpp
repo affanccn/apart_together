@@ -35,6 +35,7 @@ float AATPlayerController::GlobalMusicVolume = 0.80f;
 float AATPlayerController::GlobalSFXVolume = 1.0f;
 float AATPlayerController::GlobalAmbientVolume = 0.90f;
 int32 AATPlayerController::GlobalGraphicsPreset = 1;
+int32 AATPlayerController::GlobalDifficultyIndex = 1;
 bool AATPlayerController::GlobalReduceMotion = false;
 bool AATPlayerController::GlobalInvertY = false;
 bool AATPlayerController::GlobalToggleWalkie = false;
@@ -433,6 +434,10 @@ void AATPlayerController::SetupInputComponent()
 	InputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &AATPlayerController::OnSpaceBarPressed).bExecuteWhenPaused = true;
 	InputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &AATPlayerController::OnRetryDecisionPressed);
 	InputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &AATPlayerController::OnChapterContinuePressed).bExecuteWhenPaused = true;
+	InputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &AATPlayerController::OnSprintPressed);
+	InputComponent->BindKey(EKeys::LeftShift, IE_Released, this, &AATPlayerController::OnSprintReleased);
+	InputComponent->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Pressed, this, &AATPlayerController::OnSprintPressed);
+	InputComponent->BindKey(EKeys::Gamepad_LeftThumbstick, IE_Released, this, &AATPlayerController::OnSprintReleased);
 
 #if !UE_BUILD_SHIPPING
 	if (EnhancedInput && DebugSwitchRoleAction)
@@ -658,6 +663,26 @@ void AATPlayerController::OnDebugSwitchRolePressed()
 		Server_DebugSwitchRole();
 	}
 #endif
+}
+
+void AATPlayerController::OnSprintPressed()
+{
+	if (IsGameplayInputBlockedByOverlay())
+	{
+		return;
+	}
+	if (AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
+	{
+		PlayerBase->SetSprinting(true);
+	}
+}
+
+void AATPlayerController::OnSprintReleased()
+{
+	if (AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
+	{
+		PlayerBase->SetSprinting(false);
+	}
 }
 
 void AATPlayerController::Server_DebugSwitchRole_Implementation()
@@ -952,6 +977,7 @@ void AATPlayerController::LoadProfileFromDisk()
 		GlobalSFXVolume = FMath::Clamp(Profile->SFXVolume, 0.0f, 1.0f);
 		GlobalAmbientVolume = FMath::Clamp(Profile->AmbientVolume, 0.0f, 1.0f);
 		GlobalGraphicsPreset = FMath::Clamp(Profile->GraphicsPreset, 0, 2);
+		GlobalDifficultyIndex = FMath::Clamp(Profile->DifficultyIndex, 0, 2);
 		GlobalReduceMotion = Profile->bReduceMotion;
 		GlobalInvertY = Profile->bInvertY;
 		GlobalToggleWalkie = Profile->bToggleWalkie;
@@ -976,6 +1002,7 @@ void AATPlayerController::SaveProfileToDisk()
 		Profile->SFXVolume = GlobalSFXVolume;
 		Profile->AmbientVolume = GlobalAmbientVolume;
 		Profile->GraphicsPreset = GlobalGraphicsPreset;
+		Profile->DifficultyIndex = GlobalDifficultyIndex;
 		Profile->bReduceMotion = GlobalReduceMotion;
 		Profile->bInvertY = GlobalInvertY;
 		Profile->bToggleWalkie = GlobalToggleWalkie;
@@ -1094,6 +1121,48 @@ void AATPlayerController::ApplyAmbientVolume(float NewVolume)
 		}
 	}
 	SaveProfileToDisk();
+}
+
+EATDifficulty AATPlayerController::GetGlobalDifficulty()
+{
+	switch (GlobalDifficultyIndex)
+	{
+	case 0: return EATDifficulty::Easy;
+	case 2: return EATDifficulty::Hard;
+	default: return EATDifficulty::Normal;
+	}
+}
+
+void AATPlayerController::ApplyDifficulty(int32 DifficultyIndex)
+{
+	GlobalDifficultyIndex = FMath::Clamp(DifficultyIndex, 0, 2);
+	if (HasAuthority())
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (AATGameState* ATGS = World->GetGameState<AATGameState>())
+			{
+				ATGS->SetDifficultyAuthority(GetGlobalDifficulty());
+			}
+		}
+	}
+	SaveProfileToDisk();
+}
+
+void AATPlayerController::UnlockAchievementInProfile(FName AchievementId)
+{
+	if (!IsLocalController() || AchievementId.IsNone())
+	{
+		return;
+	}
+
+	if (UATSaveGame* Profile = UATSaveGame::LoadOrCreate())
+	{
+		if (Profile->UnlockAchievement(AchievementId))
+		{
+			UATSaveGame::SaveProfile(Profile);
+		}
+	}
 }
 
 void AATPlayerController::ApplyReduceMotion(bool bEnable)
@@ -1270,8 +1339,9 @@ void AATPlayerController::SetGameplayInputSuppressed(bool bSuppress)
 
 	if (bSuppress)
 	{
-		if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
+		if (AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 		{
+			PlayerBase->SetSprinting(false);
 			if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
 			{
 				if (WalkieComp->IsTransmitting())

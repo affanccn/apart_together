@@ -40,6 +40,12 @@ public:
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Settings")
 	int32 GraphicsPreset = 1;
 
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Gameplay")
+	int32 DifficultyIndex = 1;
+
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Progression")
+	TArray<FName> UnlockedAchievements;
+
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "ApartTogether|Accessibility")
 	bool bReduceMotion = false;
 
@@ -69,4 +75,7 @@ public:
 
 	/** Merges unique notebook entries by EntryId without discarding previously saved clues. */
 	void MergeNotebookEntries(const TArray<FATNotebookEntry>& InEntries);
+
+	/** Unlocks an achievement persistently if not already unlocked. Returns true if newly added. */
+	bool UnlockAchievement(FName AchievementId);
 };

@@ -17,6 +17,7 @@ UATSaveGame* UATSaveGame::LoadOrCreate()
 			Loaded->SFXVolume = FMath::Clamp(Loaded->SFXVolume, 0.0f, 1.0f);
 			Loaded->AmbientVolume = FMath::Clamp(Loaded->AmbientVolume, 0.0f, 1.0f);
 			Loaded->GraphicsPreset = FMath::Clamp(Loaded->GraphicsPreset, 0, 2);
+			Loaded->DifficultyIndex = FMath::Clamp(Loaded->DifficultyIndex, 0, 2);
 			Loaded->HighestUnlockedChapter = FMath::Clamp(Loaded->HighestUnlockedChapter, 1, 5);
 			Loaded->LastPlayedChapter = FMath::Clamp(Loaded->LastPlayedChapter, 1, 5);
 			return Loaded;
@@ -39,6 +40,7 @@ bool UATSaveGame::SaveProfile(UATSaveGame* Profile)
 	Profile->SFXVolume = FMath::Clamp(Profile->SFXVolume, 0.0f, 1.0f);
 	Profile->AmbientVolume = FMath::Clamp(Profile->AmbientVolume, 0.0f, 1.0f);
 	Profile->GraphicsPreset = FMath::Clamp(Profile->GraphicsPreset, 0, 2);
+	Profile->DifficultyIndex = FMath::Clamp(Profile->DifficultyIndex, 0, 2);
 	Profile->HighestUnlockedChapter = FMath::Clamp(Profile->HighestUnlockedChapter, 1, 5);
 	Profile->LastPlayedChapter = FMath::Clamp(Profile->LastPlayedChapter, 1, 5);
 
@@ -64,4 +66,15 @@ void UATSaveGame::MergeNotebookEntries(const TArray<FATNotebookEntry>& InEntries
 			SavedNotebookEntries.Add(Candidate);
 		}
 	}
+}
+
+bool UATSaveGame::UnlockAchievement(FName AchievementId)
+{
+	if (AchievementId.IsNone() || UnlockedAchievements.Contains(AchievementId))
+	{
+		return false;
+	}
+
+	UnlockedAchievements.Add(AchievementId);
+	return true;
 }

@@ -339,6 +339,10 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 
 	AATGameState* ATGS = World->GetGameState<AATGameState>();
 	const EATPlayerRole PlayerRole = FallenPlayer->GetPlayerRole();
+	if (ATGS)
+	{
+		ATGS->RecordPlayerFallMetricAuthority();
+	}
 
 	if (ATGS && ATGS->HasCheckpointForRole(PlayerRole))
 	{

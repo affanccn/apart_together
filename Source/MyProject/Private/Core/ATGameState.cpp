@@ -1,9 +1,14 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Core/ATGameState.h"
+#include "Characters/ATPlayerBase.h"
+#include "Core/ATPlayerController.h"
 #include "Core/ATPlayerState.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "MyProject.h"
 #include "Net/UnrealNetwork.h"
+#include "Systems/Notebook/ATNotebookComponent.h"
 #include "TimerManager.h"
 
 AATGameState::AATGameState()
@@ -11,11 +16,36 @@ AATGameState::AATGameState()
 	bReplicates = true;
 }
 
+void AATGameState::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		if (SessionSeed == 0)
+		{
+			SessionSeed = FMath::RandRange(10000, 99999999);
+		}
+		ActiveDifficulty = AATPlayerController::GetGlobalDifficulty();
+		ChapterMetrics.ChapterIndex = ResolveChapterIndexFromWorld();
+		ChapterMetrics.StartServerTime = GetAuthoritativeServerTime();
+		ChapterMetrics.Difficulty = ActiveDifficulty;
+		ChapterMetrics.MistakeCount = 0;
+		ChapterMetrics.HintCount = 0;
+		ChapterMetrics.FallCount = 0;
+
+		UE_LOG(LogApartTogether, Log,
+			TEXT("[PLAYTEST_METRIC] CHAPTER_START Chapter=%d Seed=%d Difficulty=%d ServerTime=%.2f"),
+			ChapterMetrics.ChapterIndex, SessionSeed, static_cast<int32>(ActiveDifficulty), ChapterMetrics.StartServerTime);
+	}
+}
+
 void AATGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (UWorld* World = GetWorld())
 	{
 		FTimerManager& TM = World->GetTimerManager();
+		TM.ClearTimer(AdaptiveHintTimerHandle);
 		TM.ClearTimer(Ch04PactTimer1);
 		TM.ClearTimer(Ch04PactTimer2);
 		TM.ClearTimer(Ch05OverheatTimer);
@@ -56,6 +86,12 @@ void AATGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(AATGameState, KaelCheckpointRotation);
 	DOREPLIFETIME(AATGameState, bEirenInterludeReady);
 	DOREPLIFETIME(AATGameState, bKaelInterludeReady);
+	DOREPLIFETIME(AATGameState, SessionSeed);
+	DOREPLIFETIME(AATGameState, ActiveDifficulty);
+	DOREPLIFETIME(AATGameState, ActivePuzzleId);
+	DOREPLIFETIME(AATGameState, ActivePuzzleMistakes);
+	DOREPLIFETIME(AATGameState, PuzzleLockoutEndServerTime);
+	DOREPLIFETIME(AATGameState, DiscoveredCh04TapeCount);
 }
 
 void AATGameState::SetChapter1Stage(EATChapter1Stage NewStage)
@@ -69,6 +105,7 @@ void AATGameState::SetChapter1Stage(EATChapter1Stage NewStage)
 	if (NewStage == EATChapter1Stage::Chapter1Complete)
 	{
 		ResetInterludeReadyAuthority();
+		LogChapterCompletionMetricsAuthority(1);
 	}
 	OnRep_Chapter1Stage();
 }
@@ -84,6 +121,7 @@ void AATGameState::SetChapter2Stage(EATChapter2Stage NewStage)
 	if (NewStage == EATChapter2Stage::Chapter2Complete)
 	{
 		ResetInterludeReadyAuthority();
+		LogChapterCompletionMetricsAuthority(2);
 	}
 	OnRep_Chapter2Stage();
 }
@@ -99,6 +137,7 @@ void AATGameState::SetChapter3Stage(EATChapter3Stage NewStage)
 	if (NewStage == EATChapter3Stage::Chapter3Complete)
 	{
 		ResetInterludeReadyAuthority();
+		LogChapterCompletionMetricsAuthority(3);
 	}
 	OnRep_Chapter3Stage();
 }
@@ -114,6 +153,7 @@ void AATGameState::SetChapter4Stage(EATChapter4Stage NewStage)
 	if (NewStage == EATChapter4Stage::Chapter4Complete)
 	{
 		ResetInterludeReadyAuthority();
+		LogChapterCompletionMetricsAuthority(4);
 	}
 	OnRep_Chapter4Stage();
 }
@@ -414,6 +454,7 @@ void AATGameState::TriggerReunionFinaleSequenceAuthority()
 
 	bCh05FinaleStarted = true;
 	SetChapter5Stage(EATChapter5Stage::ReunionFinale);
+	LogChapterCompletionMetricsAuthority(5);
 
 	if (UWorld* World = GetWorld())
 	{
@@ -711,4 +752,287 @@ void AATGameState::Multicast_BroadcastRadioSignal_Implementation(const FATWalkie
 void AATGameState::Multicast_BroadcastDialogue_Implementation(const FText& SpeakerName, const FText& DialogueLine, float Duration)
 {
 	OnDialogueBroadcast.Broadcast(SpeakerName, DialogueLine, Duration);
+}
+
+int32 AATGameState::ResolveChapterIndexFromWorld() const
+{
+	const UWorld* World = GetWorld();
+	const FString MapName = World ? World->GetMapName() : FString();
+	if (MapName.Contains(TEXT("Ch05"))) { return 5; }
+	if (MapName.Contains(TEXT("Ch04"))) { return 4; }
+	if (MapName.Contains(TEXT("Ch03"))) { return 3; }
+	if (MapName.Contains(TEXT("Ch02"))) { return 2; }
+	return 1;
+}
+
+void AATGameState::SetDifficultyAuthority(EATDifficulty NewDifficulty)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	ActiveDifficulty = NewDifficulty;
+	ChapterMetrics.Difficulty = NewDifficulty;
+}
+
+FRandomStream AATGameState::GetSeededRandomStream(int32 Salt) const
+{
+	const int32 EffectiveSeed = (SessionSeed != 0) ? SessionSeed : 13579;
+	return FRandomStream(EffectiveSeed ^ (Salt * 7919) ^ (ResolveChapterIndexFromWorld() * 313));
+}
+
+void AATGameState::BeginPuzzleTrackingAuthority(FName PuzzleId, const FText& AdaptiveHintTitle, const FText& AdaptiveHintBody)
+{
+	if (!HasAuthority() || PuzzleId.IsNone())
+	{
+		return;
+	}
+
+	if (ActivePuzzleId != PuzzleId)
+	{
+		ActivePuzzleId = PuzzleId;
+		ActivePuzzleMistakes = 0;
+		PuzzleLockoutEndServerTime = -1.0;
+		bAdaptiveHintDeliveredForActivePuzzle = false;
+	}
+
+	PendingAdaptiveHintTitle = AdaptiveHintTitle;
+	PendingAdaptiveHintBody = AdaptiveHintBody;
+
+	if (UWorld* World = GetWorld())
+	{
+		const FATDifficultyConfig DiffCfg = GetDifficultyConfig();
+		World->GetTimerManager().ClearTimer(AdaptiveHintTimerHandle);
+		World->GetTimerManager().SetTimer(
+			AdaptiveHintTimerHandle,
+			this,
+			&AATGameState::OnAdaptiveHintTimerElapsed,
+			FMath::Max(15.0f, DiffCfg.HintTimeSeconds),
+			false);
+	}
+}
+
+void AATGameState::ResetPuzzleMistakesAuthority(FName PuzzleId)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (!PuzzleId.IsNone() && ActivePuzzleId != PuzzleId)
+	{
+		return;
+	}
+
+	ActivePuzzleMistakes = 0;
+	PuzzleLockoutEndServerTime = -1.0;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(AdaptiveHintTimerHandle);
+	}
+}
+
+bool AATGameState::RegisterPuzzleMistakeAuthority(FName PuzzleId, const FText& ReasonText)
+{
+	if (!HasAuthority())
+	{
+		return false;
+	}
+
+	if (IsPuzzleLockedOut())
+	{
+		return true;
+	}
+
+	if (!PuzzleId.IsNone() && ActivePuzzleId != PuzzleId)
+	{
+		ActivePuzzleId = PuzzleId;
+		ActivePuzzleMistakes = 0;
+		bAdaptiveHintDeliveredForActivePuzzle = false;
+	}
+
+	++ActivePuzzleMistakes;
+	++ChapterMetrics.MistakeCount;
+
+	const FATDifficultyConfig DiffCfg = GetDifficultyConfig();
+	UE_LOG(LogApartTogether, Log,
+		TEXT("[PLAYTEST_METRIC] MISTAKE Chapter=%d Puzzle=%s ActiveMistakes=%d/%d TotalMistakes=%d"),
+		ChapterMetrics.ChapterIndex, *PuzzleId.ToString(), ActivePuzzleMistakes,
+		DiffCfg.MaxMistakesBeforeLockout, ChapterMetrics.MistakeCount);
+
+	if (!bAdaptiveHintDeliveredForActivePuzzle && ActivePuzzleMistakes >= DiffCfg.HintMistakeThreshold)
+	{
+		TriggerAdaptiveHintAuthority(TEXT("MistakeThreshold"));
+	}
+
+	if (ActivePuzzleMistakes >= DiffCfg.MaxMistakesBeforeLockout)
+	{
+		ActivePuzzleMistakes = 0;
+		PuzzleLockoutEndServerTime = GetAuthoritativeServerTime() + static_cast<double>(DiffCfg.LockoutSeconds);
+		Multicast_BroadcastDialogue(
+			FText::FromString(TEXT("S\u0130STEM ALARMI")),
+			FText::Format(
+				FText::FromString(TEXT("{0} \u2014 Hata limiti doldu! Panel {1} saniye kilitlendi.")),
+				ReasonText,
+				FText::AsNumber(FMath::RoundToInt(DiffCfg.LockoutSeconds))),
+			4.5f);
+		return true;
+	}
+
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("UYARI")),
+		FText::Format(
+			FText::FromString(TEXT("{0} ({1}/{2} hata)")),
+			ReasonText,
+			FText::AsNumber(ActivePuzzleMistakes),
+			FText::AsNumber(DiffCfg.MaxMistakesBeforeLockout)),
+		3.0f);
+	return false;
+}
+
+bool AATGameState::IsPuzzleLockedOut() const
+{
+	return PuzzleLockoutEndServerTime > GetAuthoritativeServerTime();
+}
+
+float AATGameState::GetPuzzleLockoutRemainingSeconds() const
+{
+	if (PuzzleLockoutEndServerTime <= 0.0)
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, static_cast<float>(PuzzleLockoutEndServerTime - GetAuthoritativeServerTime()));
+}
+
+void AATGameState::OnAdaptiveHintTimerElapsed()
+{
+	TriggerAdaptiveHintAuthority(TEXT("StallTimer"));
+}
+
+void AATGameState::TriggerAdaptiveHintAuthority(const FString& TriggerReason)
+{
+	if (!HasAuthority() || bAdaptiveHintDeliveredForActivePuzzle)
+	{
+		return;
+	}
+
+	if (PendingAdaptiveHintBody.IsEmpty() && PendingAdaptiveHintTitle.IsEmpty())
+	{
+		return;
+	}
+
+	bAdaptiveHintDeliveredForActivePuzzle = true;
+	++ChapterMetrics.HintCount;
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(AdaptiveHintTimerHandle);
+		const FName HintEntryId = FName(*FString::Printf(TEXT("Hint_%s"), *ActivePuzzleId.ToString()));
+		FATNotebookEntry HintEntry;
+		HintEntry.EntryId = HintEntryId;
+		HintEntry.Title = PendingAdaptiveHintTitle.IsEmpty()
+			? FText::FromString(TEXT("Ek Saha Notu (\u0130pucu)"))
+			: PendingAdaptiveHintTitle;
+		HintEntry.Description = PendingAdaptiveHintBody;
+		HintEntry.RelatedSymbol = EATSymbolId::None;
+		HintEntry.SequenceIndex = -1;
+
+		for (TActorIterator<AATPlayerBase> It(World); It; ++It)
+		{
+			if (AATPlayerBase* Player = *It)
+			{
+				if (Player->HasNotebookAccess() && Player->GetNotebookComponent())
+				{
+					Player->GetNotebookComponent()->AddEntryAuthority(HintEntry);
+				}
+			}
+		}
+	}
+
+	UE_LOG(LogApartTogether, Log,
+		TEXT("[PLAYTEST_METRIC] ADAPTIVE_HINT Chapter=%d Puzzle=%s Reason=%s TotalHints=%d"),
+		ChapterMetrics.ChapterIndex, *ActivePuzzleId.ToString(), *TriggerReason, ChapterMetrics.HintCount);
+
+	Multicast_BroadcastDialogue(
+		FText::FromString(TEXT("NOT DEFTER\u0130")),
+		FText::FromString(TEXT("Yeni bir uyarlanabilir ipucu sayfas\u0131 eklendi [Tab / J].")),
+		4.0f);
+}
+
+void AATGameState::RecordPlayerFallMetricAuthority()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	++ChapterMetrics.FallCount;
+	UE_LOG(LogApartTogether, Log,
+		TEXT("[PLAYTEST_METRIC] FALL Chapter=%d TotalFalls=%d"),
+		ChapterMetrics.ChapterIndex, ChapterMetrics.FallCount);
+}
+
+void AATGameState::LogChapterCompletionMetricsAuthority(int32 CompletedChapterIndex)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	const double ElapsedSeconds = FMath::Max(0.0, GetAuthoritativeServerTime() - ChapterMetrics.StartServerTime);
+	UE_LOG(LogApartTogether, Log,
+		TEXT("[PLAYTEST_METRIC] CHAPTER_COMPLETE Chapter=%d ElapsedSec=%.1f ElapsedMin=%.2f Mistakes=%d Hints=%d Falls=%d Difficulty=%d Seed=%d"),
+		CompletedChapterIndex,
+		ElapsedSeconds,
+		ElapsedSeconds / 60.0,
+		ChapterMetrics.MistakeCount,
+		ChapterMetrics.HintCount,
+		ChapterMetrics.FallCount,
+		static_cast<int32>(ActiveDifficulty),
+		SessionSeed);
+}
+
+void AATGameState::SetDiscoveredCh04TapeCountAuthority(int32 NewCount)
+{
+	if (HasAuthority())
+	{
+		DiscoveredCh04TapeCount = FMath::Max(DiscoveredCh04TapeCount, NewCount);
+	}
+}
+
+void AATGameState::UnlockAchievementAuthority(FName AchievementId, const FText& AchievementTitle)
+{
+	if (!HasAuthority() || AchievementId.IsNone() || SessionUnlockedAchievements.Contains(AchievementId))
+	{
+		return;
+	}
+
+	SessionUnlockedAchievements.Add(AchievementId);
+	UE_LOG(LogApartTogether, Log,
+		TEXT("[PLAYTEST_METRIC] ACHIEVEMENT_UNLOCKED Id=%s Chapter=%d"),
+		*AchievementId.ToString(), ChapterMetrics.ChapterIndex);
+	Multicast_NotifyAchievementUnlocked(AchievementId, AchievementTitle);
+}
+
+void AATGameState::Multicast_NotifyAchievementUnlocked_Implementation(FName AchievementId, const FText& AchievementTitle)
+{
+	if (UWorld* World = GetWorld())
+	{
+		for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (AATPlayerController* ATPC = Cast<AATPlayerController>(It->Get()))
+			{
+				if (ATPC->IsLocalController())
+				{
+					ATPC->UnlockAchievementInProfile(AchievementId);
+				}
+			}
+		}
+	}
+
+	OnAchievementUnlocked.Broadcast(AchievementId, AchievementTitle);
+	OnDialogueBroadcast.Broadcast(
+		FText::FromString(TEXT("BA\u015eARIM A\u00c7ILDI")),
+		AchievementTitle,
+		5.5f);
 }

@@ -109,7 +109,95 @@ enum class EATSymbolId : uint8
 	Gear UMETA(DisplayName = "Gear (Disli)"),
 	Steam UMETA(DisplayName = "Steam (Buhar)"),
 	Scale UMETA(DisplayName = "Scale (Terazi)"),
-	Key UMETA(DisplayName = "Key (Anahtar)")
+	Key UMETA(DisplayName = "Key (Anahtar)"),
+	Compass UMETA(DisplayName = "Compass (Pusula)"),
+	Crown UMETA(DisplayName = "Crown (Tac)"),
+	Lantern UMETA(DisplayName = "Lantern (Fener)"),
+	Bell UMETA(DisplayName = "Bell (Can)")
+};
+
+UENUM(BlueprintType)
+enum class EATDifficulty : uint8
+{
+	Easy UMETA(DisplayName = "Kolay"),
+	Normal UMETA(DisplayName = "Normal"),
+	Hard UMETA(DisplayName = "Zor")
+};
+
+USTRUCT(BlueprintType)
+struct MYPROJECT_API FATDifficultyConfig
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Difficulty")
+	int32 MaxMistakesBeforeLockout = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Difficulty")
+	float LockoutSeconds = 30.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Difficulty")
+	float HintTimeSeconds = 240.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Difficulty")
+	int32 HintMistakeThreshold = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Difficulty")
+	float TimingToleranceScale = 1.0f;
+
+	static FATDifficultyConfig ForDifficulty(EATDifficulty InDifficulty)
+	{
+		FATDifficultyConfig Config;
+		switch (InDifficulty)
+		{
+		case EATDifficulty::Easy:
+			Config.MaxMistakesBeforeLockout = 5;
+			Config.LockoutSeconds = 15.0f;
+			Config.HintTimeSeconds = 150.0f;
+			Config.HintMistakeThreshold = 2;
+			Config.TimingToleranceScale = 1.4f;
+			break;
+		case EATDifficulty::Hard:
+			Config.MaxMistakesBeforeLockout = 2;
+			Config.LockoutSeconds = 45.0f;
+			Config.HintTimeSeconds = 360.0f;
+			Config.HintMistakeThreshold = 4;
+			Config.TimingToleranceScale = 0.75f;
+			break;
+		case EATDifficulty::Normal:
+		default:
+			Config.MaxMistakesBeforeLockout = 3;
+			Config.LockoutSeconds = 30.0f;
+			Config.HintTimeSeconds = 240.0f;
+			Config.HintMistakeThreshold = 3;
+			Config.TimingToleranceScale = 1.0f;
+			break;
+		}
+		return Config;
+	}
+};
+
+USTRUCT(BlueprintType)
+struct MYPROJECT_API FATPlaytestMetrics
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Metrics")
+	int32 ChapterIndex = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Metrics")
+	double StartServerTime = 0.0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Metrics")
+	int32 MistakeCount = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Metrics")
+	int32 HintCount = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Metrics")
+	int32 FallCount = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|Metrics")
+	EATDifficulty Difficulty = EATDifficulty::Normal;
 };
 
 USTRUCT(BlueprintType)

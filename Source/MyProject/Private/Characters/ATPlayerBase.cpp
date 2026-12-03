@@ -178,6 +178,8 @@ void AATPlayerBase::BeginPlay() {
     const FString MapName = World ? World->GetMapName() : FString();
     if (MapName.Contains(TEXT("Ch03")) &&
         GetPlayerRole() == EATPlayerRole::Eiren) {
+      bLanternBatteryDrainEnabled = true;
+      LanternBattery = MaxLanternBattery;
       SetLanternEnabledAuthority(true);
     }
   }
@@ -188,6 +190,7 @@ void AATPlayerBase::BeginPlay() {
   }
 
   OnRep_LanternEnabled();
+  OnRep_LanternBattery();
   bLanternAudioInitialized = true;
   UpdatePartnerPresenceVisuals();
   RefreshActorTickState();
@@ -212,6 +215,10 @@ void AATPlayerBase::GetLifetimeReplicatedProps(
   DOREPLIFETIME(AATPlayerBase, LedgeHangStartServerTime);
   DOREPLIFETIME(AATPlayerBase, LedgeMaxStaminaSeconds);
   DOREPLIFETIME(AATPlayerBase, bLanternEnabled);
+  DOREPLIFETIME(AATPlayerBase, LanternBattery);
+  DOREPLIFETIME(AATPlayerBase, bLanternBatteryDrainEnabled);
+  DOREPLIFETIME(AATPlayerBase, CarriedItemId);
+  DOREPLIFETIME(AATPlayerBase, CarriedItemLabel);
   DOREPLIFETIME(AATPlayerBase, bInSteamTrap);
   DOREPLIFETIME(AATPlayerBase, SteamTrapStartServerTime);
   DOREPLIFETIME(AATPlayerBase, SteamTrapMaxSeconds);
@@ -236,8 +243,10 @@ void AATPlayerBase::OnRep_Controller() {
 void AATPlayerBase::RefreshActorTickState() {
   const bool bTransmitting =
       WalkieTalkieComponent && WalkieTalkieComponent->IsTransmitting();
+  const bool bDrainBatteryOnServer =
+      HasAuthority() && bLanternBatteryDrainEnabled && bLanternEnabled;
   SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled() ||
-                      bTransmitting);
+                      bTransmitting || bDrainBatteryOnServer);
 }
 
 void AATPlayerBase::HandleWalkieTransmittingChanged(bool bTransmitting) {
@@ -408,6 +417,21 @@ void AATPlayerBase::Jump() {
     RequestReleaseLedge();
     return;
   }
+
+  if (bStaminaExhausted || Stamina < 15.0f) {
+    if (AATPlayerController *ATPC = Cast<AATPlayerController>(GetController())) {
+      ATPC->PlayRumble(0.08f, 0.08f);
+    }
+    return;
+  }
+
+  if (CanJump()) {
+    Stamina = FMath::Max(0.0f, Stamina - 22.0f);
+    if (Stamina < 5.0f) {
+      bStaminaExhausted = true;
+      SetSprinting(false);
+    }
+  }
   Super::Jump();
 }
 
@@ -559,6 +583,62 @@ void AATPlayerBase::OnRep_LanternEnabled() {
   }
 }
 
+void AATPlayerBase::OnRep_LanternBattery() {
+  if (LanternLight) {
+    const bool bDepleted = bLanternBatteryDrainEnabled && (LanternBattery <= 0.01f);
+    LanternLight->SetIntensity(bDepleted ? 525.0f : 3500.0f);
+  }
+}
+
+void AATPlayerBase::AddLanternBatteryAuthority(float CellsToAdd) {
+  if (!HasAuthority() || CellsToAdd <= 0.0f) {
+    return;
+  }
+
+  LanternBattery = FMath::Clamp(LanternBattery + CellsToAdd, 0.0f, MaxLanternBattery);
+  OnRep_LanternBattery();
+}
+
+void AATPlayerBase::SetSprinting(bool bEnable) {
+  bWantSprint = bEnable;
+  const bool bCanSprintNow =
+      bWantSprint && !bStaminaExhausted && !bIsHangingOnLedge && !bInSteamTrap && (Stamina > 5.0f);
+  if (bIsSprinting == bCanSprintNow) {
+    return;
+  }
+
+  bIsSprinting = bCanSprintNow;
+  if (UCharacterMovementComponent *CMC = GetCharacterMovement()) {
+    CMC->MaxWalkSpeed = bIsSprinting ? SprintSpeed : WalkSpeed;
+  }
+  if (IsLocallyControlled() && !HasAuthority()) {
+    Server_SetSprinting(bIsSprinting);
+  }
+}
+
+void AATPlayerBase::Server_SetSprinting_Implementation(bool bNewSprinting) {
+  bIsSprinting = bNewSprinting;
+  if (UCharacterMovementComponent *CMC = GetCharacterMovement()) {
+    CMC->MaxWalkSpeed = bIsSprinting ? SprintSpeed : WalkSpeed;
+  }
+}
+
+void AATPlayerBase::SetCarriedItemAuthority(FName ItemId, const FText &ItemLabel) {
+  if (!HasAuthority()) {
+    return;
+  }
+  CarriedItemId = ItemId;
+  CarriedItemLabel = ItemLabel;
+}
+
+void AATPlayerBase::ClearCarriedItemAuthority() {
+  if (!HasAuthority()) {
+    return;
+  }
+  CarriedItemId = NAME_None;
+  CarriedItemLabel = FText::GetEmpty();
+}
+
 void AATPlayerBase::SetSteamTrapTensionAuthority(bool bActive,
                                                  float MaxSeconds) {
   if (!HasAuthority()) {
@@ -611,6 +691,35 @@ void AATPlayerBase::OnRep_InSteamTrap() {
 
 void AATPlayerBase::Tick(float DeltaTime) {
   Super::Tick(DeltaTime);
+
+  if (HasAuthority() && bLanternBatteryDrainEnabled && bLanternEnabled &&
+      LanternBattery > 0.0f) {
+    const float PrevBattery = LanternBattery;
+    LanternBattery = FMath::Max(0.0f, LanternBattery - (DeltaTime / 90.0f));
+    if ((PrevBattery > 0.01f && LanternBattery <= 0.01f) ||
+        (FMath::FloorToInt(PrevBattery) != FMath::FloorToInt(LanternBattery))) {
+      OnRep_LanternBattery();
+    }
+  }
+
+  if (IsLocallyControlled()) {
+    const UCharacterMovementComponent *CMC = GetCharacterMovement();
+    const float HorizSpeedSq = FVector(GetVelocity().X, GetVelocity().Y, 0.0f).SizeSquared();
+    const bool bMovingFast = CMC && !CMC->IsFalling() && HorizSpeedSq > (200.0f * 200.0f);
+    if (bWantSprint && bIsSprinting && bMovingFast) {
+      Stamina = FMath::Max(0.0f, Stamina - DeltaTime * 22.0f);
+      if (Stamina <= 0.0f) {
+        bStaminaExhausted = true;
+        SetSprinting(false);
+      }
+    } else {
+      const float RegenRate = (CMC && CMC->IsFalling()) ? 0.0f : 16.0f;
+      Stamina = FMath::Min(MaxStamina, Stamina + DeltaTime * RegenRate);
+      if (bStaminaExhausted && Stamina >= 25.0f) {
+        bStaminaExhausted = false;
+      }
+    }
+  }
 
   const bool bTransmitting =
       WalkieTalkieComponent && WalkieTalkieComponent->IsTransmitting();

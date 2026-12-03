@@ -18,6 +18,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPowerAllocationChanged, EATPowerA
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRadioSignalBroadcast, const FATWalkieSignal&, Signal);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnDialogueBroadcast, const FText&, SpeakerName, const FText&, DialogueLine, float, Duration);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnInterludeReadyChanged, int32, ReadyCount, int32, RequiredCount);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnAchievementUnlocked, FName, AchievementId, const FText&, AchievementTitle);
 
 UCLASS()
 class MYPROJECT_API AATGameState : public AGameStateBase
@@ -27,6 +28,7 @@ class MYPROJECT_API AATGameState : public AGameStateBase
 public:
 	AATGameState();
 
+	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -134,6 +136,64 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Progression")
 	bool IsRoleInterludeReady(EATPlayerRole InRole) const;
+
+	// ---- Difficulty, Random Seed, Lockout, Adaptive Hints & Playtest Metrics ----
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Difficulty")
+	void SetDifficultyAuthority(EATDifficulty NewDifficulty);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Difficulty")
+	EATDifficulty GetDifficulty() const { return ActiveDifficulty; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Difficulty")
+	FATDifficultyConfig GetDifficultyConfig() const { return FATDifficultyConfig::ForDifficulty(ActiveDifficulty); }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Seed")
+	int32 GetSessionSeed() const { return SessionSeed; }
+
+	FRandomStream GetSeededRandomStream(int32 Salt = 0) const;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Puzzle")
+	void BeginPuzzleTrackingAuthority(FName PuzzleId, const FText& AdaptiveHintTitle, const FText& AdaptiveHintBody);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Puzzle")
+	void ResetPuzzleMistakesAuthority(FName PuzzleId = NAME_None);
+
+	/** Registers a mistake on the active puzzle; triggers 30s lockout + adaptive hint when thresholds are reached. Returns true if locked out. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Puzzle")
+	bool RegisterPuzzleMistakeAuthority(FName PuzzleId, const FText& ReasonText);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Puzzle")
+	bool IsPuzzleLockedOut() const;
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Puzzle")
+	float GetPuzzleLockoutRemainingSeconds() const;
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Puzzle")
+	int32 GetActivePuzzleMistakes() const { return ActivePuzzleMistakes; }
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Hints")
+	void TriggerAdaptiveHintAuthority(const FString& TriggerReason);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Metrics")
+	void RecordPlayerFallMetricAuthority();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Metrics")
+	void LogChapterCompletionMetricsAuthority(int32 CompletedChapterIndex);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Ch04")
+	void SetDiscoveredCh04TapeCountAuthority(int32 NewCount);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Ch04")
+	int32 GetDiscoveredCh04TapeCount() const { return DiscoveredCh04TapeCount; }
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Achievements")
+	void UnlockAchievementAuthority(FName AchievementId, const FText& AchievementTitle);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_NotifyAchievementUnlocked(FName AchievementId, const FText& AchievementTitle);
+
+	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Achievements")
+	FOnAchievementUnlocked OnAchievementUnlocked;
 
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|Progression")
 	FOnInterludeReadyChanged OnInterludeReadyChanged;
@@ -276,10 +336,37 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_InterludeReady, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	bool bKaelInterludeReady = false;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Seed")
+	int32 SessionSeed = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Difficulty")
+	EATDifficulty ActiveDifficulty = EATDifficulty::Normal;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Puzzle")
+	FName ActivePuzzleId = NAME_None;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Puzzle")
+	int32 ActivePuzzleMistakes = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Puzzle")
+	double PuzzleLockoutEndServerTime = -1.0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Ch04")
+	int32 DiscoveredCh04TapeCount = 0;
+
 private:
+	void OnAdaptiveHintTimerElapsed();
+	int32 ResolveChapterIndexFromWorld() const;
+
 	bool bCh04KaelTapeHeard = false;
 	bool bCh04EirenTapeHeard = false;
 	bool bCh04PactPlayed = false;
+	bool bAdaptiveHintDeliveredForActivePuzzle = false;
+	FText PendingAdaptiveHintTitle;
+	FText PendingAdaptiveHintBody;
+	FATPlaytestMetrics ChapterMetrics;
+	TArray<FName> SessionUnlockedAchievements;
+	FTimerHandle AdaptiveHintTimerHandle;
 	FTimerHandle Ch04PactTimer1;
 	FTimerHandle Ch04PactTimer2;
 

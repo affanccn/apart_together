@@ -256,6 +256,30 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						.ColorAndOpacity(ATCinematicPalette::KaelAccent)
 						.Visibility(EVisibility::Collapsed)
 					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.Padding(FMargin(0.0f, 4.0f, 0.0f, 0.0f))
+					[
+						SAssignNew(HUDExtraStatusText, STextBlock)
+						.Font(MakeATFont("Bold", 8.5f, 60))
+						.ColorAndOpacity(ATCinematicPalette::BrassGold)
+						.Visibility(EVisibility::Collapsed)
+					]
+					+ SVerticalBox::Slot()
+					.AutoHeight()
+					.Padding(FMargin(0.0f, 4.0f, 0.0f, 0.0f))
+					[
+						SNew(SBox)
+						.WidthOverride(140.0f)
+						.HeightOverride(4.0f)
+						[
+							SAssignNew(StaminaProgressBar, SProgressBar)
+							.Style(&ATProgressBarStyle)
+							.BorderPadding(FVector2D::ZeroVector)
+							.Percent(1.0f)
+							.Visibility(EVisibility::Collapsed)
+						]
+					]
 				]
 			]
 			]
@@ -1608,6 +1632,34 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 							[ SNew(STextBlock).Font(MakeATFont("Bold", 12.0f, 0)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("+"))) ]
 						]
 					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f, 0.0f, 4.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[ SNew(STextBlock).Font(MakeATFont("Regular", 11.0f, 40)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("Bulmaca Zorlu\u011fu"))) ]
+					]
+					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 0.0f, 0.0f, 8.0f))
+					[
+						SNew(SHorizontalBox)
+						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectDifficultyClicked, 0))
+							[ SAssignNew(DiffEasyText, STextBlock).Font(MakeATFont("Bold", 9.5f, 100)).ColorAndOpacity(ATCinematicPalette::MutedSilver).Text(FText::FromString(TEXT("KOLAY"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f).Padding(FMargin(0.0f, 0.0f, 8.0f, 0.0f))
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectDifficultyClicked, 1))
+							[ SAssignNew(DiffNormalText, STextBlock).Font(MakeATFont("Bold", 9.5f, 100)).ColorAndOpacity(ATCinematicPalette::KaelAccent).Text(FText::FromString(TEXT("NORMAL"))) ]
+						]
+						+ SHorizontalBox::Slot().FillWidth(1.0f)
+						[
+							SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle).HAlign(HAlign_Center)
+							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleSelectDifficultyClicked, 2))
+							[ SAssignNew(DiffHardText, STextBlock).Font(MakeATFont("Bold", 9.5f, 100)).ColorAndOpacity(ATCinematicPalette::MutedSilver).Text(FText::FromString(TEXT("ZOR"))) ]
+						]
+					]
 					+ SVerticalBox::Slot().AutoHeight().Padding(FMargin(0.0f, 4.0f, 0.0f, 6.0f))
 					[
 						SNew(SHorizontalBox)
@@ -1801,6 +1853,8 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	RoleNameText.Reset();
 	RoleSubText.Reset();
 	RoleStatusText.Reset();
+	HUDExtraStatusText.Reset();
+	StaminaProgressBar.Reset();
 	KeyLegendText.Reset();
 	IntroBannerContainer.Reset();
 	IntroChapterEyebrowText.Reset();
@@ -1872,6 +1926,9 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	GfxLowText.Reset();
 	GfxMedText.Reset();
 	GfxHighText.Reset();
+	DiffEasyText.Reset();
+	DiffNormalText.Reset();
+	DiffHardText.Reset();
 	ReduceMotionValueText.Reset();
 	InvertYValueText.Reset();
 	WalkieModeValueText.Reset();
@@ -2205,6 +2262,59 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 				{
 					LastTensionDisplayMode = 0;
 					TensionContainer->SetVisibility(EVisibility::Collapsed);
+				}
+			}
+
+			// 5B. Stamina Bar, Battery, Carried Item & Lockout Status
+			if (StaminaProgressBar.IsValid())
+			{
+				const float StaminaRatio = ATPlayer->GetStaminaRatio();
+				StaminaProgressBar->SetPercent(StaminaRatio);
+				StaminaProgressBar->SetVisibility(StaminaRatio < 0.99f ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
+			}
+			if (HUDExtraStatusText.IsValid())
+			{
+				const AATGameState* GS = BoundGameState.IsValid()
+					? BoundGameState.Get()
+					: (GetWorld() ? GetWorld()->GetGameState<AATGameState>() : nullptr);
+
+				TArray<FString> Parts;
+				if (GS && GS->IsPuzzleLockedOut())
+				{
+					Parts.Add(FString::Printf(TEXT("K\u0130L\u0130TL\u0130: %d sn"),
+						FMath::CeilToInt(GS->GetPuzzleLockoutRemainingSeconds())));
+				}
+				else if (GS && GS->GetActivePuzzleMistakes() > 0)
+				{
+					const FATDifficultyConfig DiffCfg = GS->GetDifficultyConfig();
+					Parts.Add(FString::Printf(TEXT("HATA: %d/%d"),
+						GS->GetActivePuzzleMistakes(), DiffCfg.MaxMistakesBeforeLockout));
+				}
+
+				if (ATPlayer->IsLanternBatteryDrainActive())
+				{
+					const int32 BatteryCells = FMath::CeilToInt(ATPlayer->GetLanternBattery());
+					Parts.Add(FString::Printf(TEXT("P\u0130L: %d/3"), FMath::Clamp(BatteryCells, 0, 3)));
+				}
+
+				if (!ATPlayer->GetCarriedItemId().IsNone() && !ATPlayer->GetCarriedItemLabel().IsEmpty())
+				{
+					Parts.Add(FString::Printf(TEXT("E\u015eYA: %s"), *ATPlayer->GetCarriedItemLabel().ToString()));
+				}
+
+				const FString CombinedStatus = FString::Join(Parts, TEXT("  \u00b7  "));
+				if (LastHUDExtraStatusKey != CombinedStatus)
+				{
+					LastHUDExtraStatusKey = CombinedStatus;
+					if (CombinedStatus.IsEmpty())
+					{
+						HUDExtraStatusText->SetVisibility(EVisibility::Collapsed);
+					}
+					else
+					{
+						HUDExtraStatusText->SetText(FText::FromString(CombinedStatus));
+						HUDExtraStatusText->SetVisibility(EVisibility::HitTestInvisible);
+					}
 				}
 			}
 		}
@@ -3365,6 +3475,19 @@ void UATCinematicUIWidget::RefreshSettingsDisplay()
 	{
 		GfxHighText->SetColorAndOpacity(Preset == 2 ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
 	}
+	const int32 DiffIdx = AATPlayerController::GetGlobalDifficultyIndex();
+	if (DiffEasyText.IsValid())
+	{
+		DiffEasyText->SetColorAndOpacity(DiffIdx == 0 ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+	if (DiffNormalText.IsValid())
+	{
+		DiffNormalText->SetColorAndOpacity(DiffIdx == 1 ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
+	if (DiffHardText.IsValid())
+	{
+		DiffHardText->SetColorAndOpacity(DiffIdx == 2 ? ATCinematicPalette::KaelAccent : ATCinematicPalette::MutedSilver);
+	}
 	if (ReduceMotionValueText.IsValid())
 	{
 		const bool bVal = AATPlayerController::GetGlobalReduceMotion();
@@ -3847,6 +3970,17 @@ FReply UATCinematicUIWidget::HandleToggleLargeSubtitlesClicked()
 	{
 		PC->ApplyLargeSubtitles(!AATPlayerController::GetGlobalLargeSubtitles());
 		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.36f, 1.04f);
+	}
+	RefreshSettingsDisplay();
+	return FReply::Handled();
+}
+
+FReply UATCinematicUIWidget::HandleSelectDifficultyClicked(int32 DifficultyIndex)
+{
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->ApplyDifficulty(DifficultyIndex);
+		PC->PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Interface_3-3_Cue.Interface_3-3_Cue"), 0.40f, 1.04f);
 	}
 	RefreshSettingsDisplay();
 	return FReply::Handled();

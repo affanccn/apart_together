@@ -60,6 +60,44 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ApartTogether|Lantern")
 	bool IsLanternEnabled() const { return bLanternEnabled; }
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Lantern")
+	void AddLanternBatteryAuthority(float CellsToAdd);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Lantern")
+	float GetLanternBattery() const { return LanternBattery; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Lantern")
+	float GetMaxLanternBattery() const { return MaxLanternBattery; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Lantern")
+	bool IsLanternBatteryDrainActive() const { return bLanternBatteryDrainEnabled; }
+
+	// ---- Stamina & Sprint ----
+	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Movement")
+	void SetSprinting(bool bEnable);
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Movement")
+	bool IsSprinting() const { return bIsSprinting; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Movement")
+	float GetStaminaRatio() const { return MaxStamina > 0.0f ? FMath::Clamp(Stamina / MaxStamina, 0.0f, 1.0f) : 1.0f; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Movement")
+	bool IsStaminaExhausted() const { return bStaminaExhausted; }
+
+	// ---- Pneumatic Tube / Inventory Single Carried Item ----
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Inventory")
+	void SetCarriedItemAuthority(FName ItemId, const FText& ItemLabel);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Inventory")
+	void ClearCarriedItemAuthority();
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Inventory")
+	FName GetCarriedItemId() const { return CarriedItemId; }
+
+	UFUNCTION(BlueprintPure, Category = "ApartTogether|Inventory")
+	FText GetCarriedItemLabel() const { return CarriedItemLabel; }
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|SteamTrap")
 	void SetSteamTrapTensionAuthority(bool bActive, float MaxSeconds = 22.0f);
 
@@ -122,6 +160,9 @@ protected:
 	void OnRep_LanternEnabled();
 
 	UFUNCTION()
+	void OnRep_LanternBattery();
+
+	UFUNCTION()
 	void OnRep_InSteamTrap();
 
 	UFUNCTION(Server, Reliable)
@@ -129,6 +170,9 @@ protected:
 
 	UFUNCTION(Server, Reliable)
 	void Server_ToggleLantern();
+
+	UFUNCTION(Server, Reliable)
+	void Server_SetSprinting(bool bNewSprinting);
 
 	void OnLedgeStaminaExhausted();
 
@@ -194,6 +238,35 @@ protected:
 
 	UPROPERTY(ReplicatedUsing = OnRep_LanternEnabled, BlueprintReadOnly, Category = "ApartTogether|Lantern")
 	bool bLanternEnabled = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_LanternBattery, BlueprintReadOnly, Category = "ApartTogether|Lantern")
+	float LanternBattery = 3.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Lantern")
+	float MaxLanternBattery = 3.0f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Lantern")
+	bool bLanternBatteryDrainEnabled = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Inventory")
+	FName CarriedItemId = NAME_None;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "ApartTogether|Inventory")
+	FText CarriedItemLabel;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Movement")
+	float MaxStamina = 100.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Movement")
+	float WalkSpeed = 380.0f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Movement")
+	float SprintSpeed = 540.0f;
+
+	float Stamina = 100.0f;
+	bool bWantSprint = false;
+	bool bIsSprinting = false;
+	bool bStaminaExhausted = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_InSteamTrap, BlueprintReadOnly, Category = "ApartTogether|SteamTrap")
 	bool bInSteamTrap = false;

@@ -68,6 +68,8 @@ public:
 	static float GetGlobalSFXVolume() { return GlobalSFXVolume; }
 	static float GetGlobalAmbientVolume() { return GlobalAmbientVolume; }
 	static int32 GetGlobalGraphicsPreset() { return GlobalGraphicsPreset; }
+	static int32 GetGlobalDifficultyIndex() { return GlobalDifficultyIndex; }
+	static EATDifficulty GetGlobalDifficulty();
 	static bool GetGlobalReduceMotion() { return GlobalReduceMotion; }
 	static bool GetGlobalInvertY() { return GlobalInvertY; }
 	static bool GetGlobalToggleWalkie() { return GlobalToggleWalkie; }
@@ -89,6 +91,8 @@ public:
 	void ApplySFXVolume(float NewVolume);
 	void ApplyAmbientVolume(float NewVolume);
 	void ApplyGraphicsPreset(int32 PresetIndex);
+	void ApplyDifficulty(int32 DifficultyIndex);
+	void UnlockAchievementInProfile(FName AchievementId);
 	void ApplyReduceMotion(bool bEnable);
 	void ApplyInvertY(bool bEnable);
 	void ApplyToggleWalkie(bool bEnable);
@@ -130,6 +134,8 @@ protected:
 	void OnNotebookPressed();
 	void OnLanternTogglePressed();
 	void OnDebugSwitchRolePressed();
+	void OnSprintPressed();
+	void OnSprintReleased();
 	void OnChapterContinuePressed();
 	void OnSpaceBarPressed();
 	void OnRetryDecisionPressed();
@@ -213,6 +219,7 @@ private:
 	static float GlobalSFXVolume;
 	static float GlobalAmbientVolume;
 	static int32 GlobalGraphicsPreset;
+	static int32 GlobalDifficultyIndex;
 	static bool GlobalReduceMotion;
 	static bool GlobalInvertY;
 	static bool GlobalToggleWalkie;
