@@ -362,12 +362,63 @@ void AATPlayerController::SetupInputComponent()
 		InputComponent->BindKey(EKeys::J, IE_Pressed, this, &AATPlayerController::OnNotebookPressed);
 	}
 
-	InputComponent->BindKey(EKeys::F, IE_Pressed, this, &AATPlayerController::OnLanternTogglePressed);
-	InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AATPlayerController::OnChapterContinuePressed).bExecuteWhenPaused = true;
-	InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AATPlayerController::OnSpaceBarPressed).bExecuteWhenPaused = true;
-	InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AATPlayerController::OnRetryDecisionPressed);
-	InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed).bExecuteWhenPaused = true;
-	InputComponent->BindKey(EKeys::P, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed).bExecuteWhenPaused = true;
+	if (EnhancedInput && LanternAction)
+	{
+		EnhancedInput->BindAction(LanternAction, ETriggerEvent::Started, this, &AATPlayerController::OnLanternTogglePressed);
+	}
+	else
+	{
+		InputComponent->BindKey(EKeys::F, IE_Pressed, this, &AATPlayerController::OnLanternTogglePressed);
+	}
+
+	if (EnhancedInput && ContinueAction)
+	{
+		EnhancedInput->BindAction(ContinueAction, ETriggerEvent::Started, this, &AATPlayerController::OnChapterContinuePressed);
+	}
+	else
+	{
+		InputComponent->BindKey(EKeys::Enter, IE_Pressed, this, &AATPlayerController::OnChapterContinuePressed).bExecuteWhenPaused = true;
+	}
+
+	if (EnhancedInput && AdvanceAction)
+	{
+		EnhancedInput->BindAction(AdvanceAction, ETriggerEvent::Started, this, &AATPlayerController::OnSpaceBarPressed);
+	}
+	else
+	{
+		InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this, &AATPlayerController::OnSpaceBarPressed).bExecuteWhenPaused = true;
+	}
+
+	if (EnhancedInput && RetryAction)
+	{
+		EnhancedInput->BindAction(RetryAction, ETriggerEvent::Started, this, &AATPlayerController::OnRetryDecisionPressed);
+	}
+	else
+	{
+		InputComponent->BindKey(EKeys::R, IE_Pressed, this, &AATPlayerController::OnRetryDecisionPressed);
+	}
+
+	if (EnhancedInput && PauseAction)
+	{
+		EnhancedInput->BindAction(PauseAction, ETriggerEvent::Started, this, &AATPlayerController::OnCloseOverlayPressed);
+	}
+	else
+	{
+		InputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed).bExecuteWhenPaused = true;
+		InputComponent->BindKey(EKeys::P, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed).bExecuteWhenPaused = true;
+	}
+
+	// Complete Gamepad dual-bindings alongside KB+M
+	InputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &AATPlayerController::OnInteractPressed);
+	InputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &AATPlayerController::OnWalkiePressed);
+	InputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Released, this, &AATPlayerController::OnWalkieReleased);
+	InputComponent->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &AATPlayerController::OnNotebookPressed);
+	InputComponent->BindKey(EKeys::Gamepad_DPad_Up, IE_Pressed, this, &AATPlayerController::OnLanternTogglePressed);
+	InputComponent->BindKey(EKeys::Gamepad_Special_Right, IE_Pressed, this, &AATPlayerController::OnCloseOverlayPressed).bExecuteWhenPaused = true;
+	InputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &AATPlayerController::OnCancelOverlayPressed).bExecuteWhenPaused = true;
+	InputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &AATPlayerController::OnSpaceBarPressed).bExecuteWhenPaused = true;
+	InputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &AATPlayerController::OnRetryDecisionPressed);
+	InputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &AATPlayerController::OnChapterContinuePressed).bExecuteWhenPaused = true;
 
 #if !UE_BUILD_SHIPPING
 	if (EnhancedInput && DebugSwitchRoleAction)
@@ -493,6 +544,37 @@ void AATPlayerController::OnCloseOverlayPressed()
 		!CinematicUIWidget->IsBadEndingVisible())
 	{
 		CinematicUIWidget->TogglePauseMenu();
+	}
+}
+
+void AATPlayerController::OnCancelOverlayPressed()
+{
+	if (!CinematicUIWidget)
+	{
+		return;
+	}
+
+	if (CinematicUIWidget->IsSettingsOpen())
+	{
+		CinematicUIWidget->CloseSettingsPanel();
+		return;
+	}
+
+	if (CinematicUIWidget->IsNotebookOpen())
+	{
+		CinematicUIWidget->CloseNotebook();
+		return;
+	}
+
+	if (CinematicUIWidget->IsPauseMenuVisible())
+	{
+		CinematicUIWidget->ClosePauseMenu();
+		return;
+	}
+
+	if (CinematicUIWidget->IsCreditsVisible())
+	{
+		ReturnToMainMenu();
 	}
 }
 

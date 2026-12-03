@@ -138,7 +138,7 @@ void AATPlayerBase::SetupPlayerInputComponent(
 
   if (MouseLookAction) {
     EnhancedInput->BindAction(MouseLookAction, ETriggerEvent::Triggered, this,
-                              &AATPlayerBase::LookInput);
+                              &AATPlayerBase::MouseLookInput);
   }
 }
 
@@ -148,6 +148,12 @@ void AATPlayerBase::MoveInput(const FInputActionValue &Value) {
 }
 
 void AATPlayerBase::LookInput(const FInputActionValue &Value) {
+  const FVector2D LookAxisVector = Value.Get<FVector2D>();
+  const float DeltaTime = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.016f;
+  DoAim(LookAxisVector.X * DeltaTime * 95.0f, LookAxisVector.Y * DeltaTime * 95.0f);
+}
+
+void AATPlayerBase::MouseLookInput(const FInputActionValue &Value) {
   const FVector2D LookAxisVector = Value.Get<FVector2D>();
   DoAim(LookAxisVector.X, LookAxisVector.Y);
 }

@@ -265,7 +265,9 @@ private:
 	TSharedPtr<SBox> EndProgressFillBox;
 	TSharedPtr<SBox> NextBeatButtonBox;
 	TSharedPtr<SBox> ContinueButtonBox;
+	TSharedPtr<SButton> ContinuePrimaryButton;
 	TSharedPtr<SBox> RetryButtonBox;
+	TSharedPtr<SButton> RetryPrimaryButton;
 	TSharedPtr<SBox> CreditsButtonBox;
 	TSharedPtr<SButton> CreditsMenuButton;
 
@@ -273,13 +275,16 @@ private:
 	TSharedPtr<SOverlay> MainMenuOverlayRoot;
 	TSharedPtr<SImage> MainMenuBackdropImage;
 	TSharedPtr<SBox> MainMenuNavBox;
+	TSharedPtr<SButton> MainMenuPrimaryButton;
 	TSharedPtr<SBox> MainMenuCoopBox;
 	TSharedPtr<SBox> MainMenuChaptersBox;
 	TSharedPtr<SEditableTextBox> CoopIPTextBox;
 
 	TSharedPtr<SOverlay> PauseMenuOverlayRoot;
+	TSharedPtr<SButton> PausePrimaryButton;
 
 	TSharedPtr<SBorder> SettingsOverlayRoot;
+	TSharedPtr<SButton> SettingsPrimaryButton;
 	TSharedPtr<STextBlock> SensValueText;
 	TSharedPtr<SBox> SensFillBox;
 	TSharedPtr<STextBlock> VolValueText;

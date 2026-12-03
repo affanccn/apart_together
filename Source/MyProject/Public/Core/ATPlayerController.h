@@ -115,6 +115,7 @@ protected:
 	void OnSpaceBarPressed();
 	void OnRetryDecisionPressed();
 	void OnCloseOverlayPressed();
+	void OnCancelOverlayPressed();
 
 	void StartChapterAmbientAudio();
 
@@ -167,6 +168,21 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
 	TObjectPtr<UInputAction> DebugSwitchRoleAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
+	TObjectPtr<UInputAction> LanternAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
+	TObjectPtr<UInputAction> PauseAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
+	TObjectPtr<UInputAction> ContinueAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
+	TObjectPtr<UInputAction> AdvanceAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
+	TObjectPtr<UInputAction> RetryAction;
 
 private:
 	static float GlobalMouseSensitivity;

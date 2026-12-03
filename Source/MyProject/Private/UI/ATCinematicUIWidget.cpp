@@ -9,6 +9,7 @@
 #include "Core/ATPlayerController.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Styling/CoreStyle.h"
 #include "Systems/Notebook/ATNotebookComponent.h"
 #include "TimerManager.h"
@@ -820,7 +821,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 								SAssignNew(ContinueButtonBox, SBox)
 								.Visibility(EVisibility::Collapsed)
 								[
-									SNew(SButton)
+									SAssignNew(ContinuePrimaryButton, SButton)
 									.ButtonStyle(&BrassOutlineButtonStyle)
 									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleContinueChapterClicked))
 									[
@@ -839,7 +840,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 							SAssignNew(RetryButtonBox, SBox)
 							.Visibility(EVisibility::Collapsed)
 							[
-								SNew(SButton)
+								SAssignNew(RetryPrimaryButton, SButton)
 								.ButtonStyle(&BrassOutlineButtonStyle)
 								.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleRetryDecisionClicked))
 								[
@@ -941,7 +942,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 						.AutoHeight()
 						.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 						[
-							SNew(SButton)
+							SAssignNew(PausePrimaryButton, SButton)
 							.ButtonStyle(&BrassOutlineButtonStyle)
 							.HAlign(HAlign_Center)
 							.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleResumeClicked))
@@ -1096,7 +1097,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 								.AutoHeight()
 								.Padding(FMargin(0.0f, 0.0f, 0.0f, 10.0f))
 								[
-									SNew(SButton)
+									SAssignNew(MainMenuPrimaryButton, SButton)
 									.ButtonStyle(&BrassOutlineButtonStyle)
 									.HAlign(HAlign_Center)
 									.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleStartSoloClicked))
@@ -1414,7 +1415,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 					]
 					+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Center)
 					[
-						SNew(SButton).ButtonStyle(&BrassOutlineButtonStyle)
+						SAssignNew(SettingsPrimaryButton, SButton).ButtonStyle(&BrassOutlineButtonStyle)
 						.OnClicked(FOnClicked::CreateUObject(this, &UATCinematicUIWidget::HandleCloseSettingsClicked))
 						[ SNew(STextBlock).Font(MakeATFont("Bold", 11.0f, 160)).ColorAndOpacity(ATCinematicPalette::WarmIvory).Text(FText::FromString(TEXT("GER\u0130 D\u00d6N"))) ]
 					]
@@ -1533,17 +1534,22 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	EndProgressFillBox.Reset();
 	NextBeatButtonBox.Reset();
 	ContinueButtonBox.Reset();
+	ContinuePrimaryButton.Reset();
 	RetryButtonBox.Reset();
+	RetryPrimaryButton.Reset();
 	CreditsButtonBox.Reset();
 	CreditsMenuButton.Reset();
 	MainMenuOverlayRoot.Reset();
 	MainMenuBackdropImage.Reset();
 	MainMenuNavBox.Reset();
+	MainMenuPrimaryButton.Reset();
 	MainMenuCoopBox.Reset();
 	MainMenuChaptersBox.Reset();
 	CoopIPTextBox.Reset();
 	PauseMenuOverlayRoot.Reset();
+	PausePrimaryButton.Reset();
 	SettingsOverlayRoot.Reset();
+	SettingsPrimaryButton.Reset();
 	SensValueText.Reset();
 	SensFillBox.Reset();
 	VolValueText.Reset();
@@ -2820,10 +2826,45 @@ void UATCinematicUIWidget::UpdateInputModeForOverlays()
 
 	if (bNeedCursor)
 	{
+		TSharedPtr<SWidget> FocusTarget;
+		if (bSettingsPanelVisible && SettingsPrimaryButton.IsValid())
+		{
+			FocusTarget = SettingsPrimaryButton;
+		}
+		else if (bPauseMenuVisible && PausePrimaryButton.IsValid())
+		{
+			FocusTarget = PausePrimaryButton;
+		}
+		else if (bMainMenuVisible && MainMenuPrimaryButton.IsValid())
+		{
+			FocusTarget = MainMenuPrimaryButton;
+		}
+		else if (bCreditsVisible && CreditsMenuButton.IsValid())
+		{
+			FocusTarget = CreditsMenuButton;
+		}
+		else if (bBadEndingVisible && RetryPrimaryButton.IsValid())
+		{
+			FocusTarget = RetryPrimaryButton;
+		}
+		else if (bChapterEndVisible && ContinuePrimaryButton.IsValid())
+		{
+			FocusTarget = ContinuePrimaryButton;
+		}
+
 		FInputModeGameAndUI Mode;
 		Mode.SetHideCursorDuringCapture(false);
+		if (FocusTarget.IsValid())
+		{
+			Mode.SetWidgetToFocus(FocusTarget);
+		}
 		PC->SetInputMode(Mode);
 		PC->SetShowMouseCursor(true);
+
+		if (FocusTarget.IsValid() && FSlateApplication::IsInitialized())
+		{
+			FSlateApplication::Get().SetKeyboardFocus(FocusTarget, EFocusCause::SetDirectly);
+		}
 	}
 	else
 	{
