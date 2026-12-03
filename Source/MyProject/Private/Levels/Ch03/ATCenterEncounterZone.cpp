@@ -6,6 +6,7 @@
 #include "Components/SceneComponent.h"
 #include "Core/ATGameState.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "TimerManager.h"
 
 AATCenterEncounterZone::AATCenterEncounterZone()
@@ -55,10 +56,40 @@ void AATCenterEncounterZone::OnTriggerBeginOverlap(UPrimitiveComponent* Overlapp
 		return;
 	}
 
+	UWorld* World = GetWorld();
+	AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
+	if (!GS)
+	{
+		return;
+	}
+
+	// Verify in 2-player co-op that Kael has actually reached the upper observation gallery above the glass floor.
+	if (GS->PlayerArray.Num() > 1)
+	{
+		bool bKaelAtUpperGallery = false;
+		const FVector ZoneLoc = GetActorLocation();
+		for (TActorIterator<AATPlayerBase> It(World); It; ++It)
+		{
+			const AATPlayerBase* OtherPlayer = *It;
+			if (OtherPlayer && OtherPlayer->GetPlayerRole() == EATPlayerRole::Kael)
+			{
+				const FVector KaelLoc = OtherPlayer->GetActorLocation();
+				if (KaelLoc.Z >= (ZoneLoc.Z + 200.0f) && FVector::Dist2D(KaelLoc, ZoneLoc) <= 1600.0f)
+				{
+					bKaelAtUpperGallery = true;
+					break;
+				}
+			}
+		}
+
+		if (!bKaelAtUpperGallery)
+		{
+			return;
+		}
+	}
+
 	bTriggered = true;
 
-	UWorld* World = GetWorld();
-	if (AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr)
 	{
 		GS->SetChapter3Stage(EATChapter3Stage::CenterEncounter);
 		GS->Multicast_BroadcastDialogue(

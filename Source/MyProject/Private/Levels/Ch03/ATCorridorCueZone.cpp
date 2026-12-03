@@ -6,7 +6,9 @@
 #include "Components/SceneComponent.h"
 #include "Core/ATGameState.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
+#include "Levels/Ch03/ATMazeMapConsole.h"
 #include "Sound/SoundBase.h"
 #include "Systems/Audio/ATAudioSubsystem.h"
 #include "TimerManager.h"
@@ -61,7 +63,24 @@ void AATCorridorCueZone::OnTriggerBeginOverlap(UPrimitiveComponent* OverlappedCo
 		if ((Now - LastCuePlayTime) >= 3.0)
 		{
 			LastCuePlayTime = Now;
-			UATAudioSubsystem::PlayWorldSFX(this, ProximityCueSound, GetActorLocation());
+			bool bTrustBonusActive = false;
+			if (World)
+			{
+				for (TActorIterator<AATMazeMapConsole> It(World); It; ++It)
+				{
+					if (*It && (*It)->IsMapShutDown())
+					{
+						bTrustBonusActive = true;
+						break;
+					}
+				}
+			}
+			UATAudioSubsystem::PlayWorldSFX(
+				this,
+				ProximityCueSound,
+				GetActorLocation(),
+				bTrustBonusActive ? 1.15f : 0.90f,
+				bTrustBonusActive ? 1.04f : 1.0f);
 		}
 	}
 

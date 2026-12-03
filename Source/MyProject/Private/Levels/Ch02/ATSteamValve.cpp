@@ -107,7 +107,7 @@ FText AATSteamValve::GetInteractionPrompt_Implementation(APawn* InstigatorPawn) 
 	{
 		const int32 MaxStep = FMath::Max(1, SpeedStepsDegPerSec.Num() - 1);
 		return FText::Format(
-			FText::FromString(TEXT("Buhar Valfi #{0}: Bas\u0131n\u00E7 Kademe {1}/{2} [E: Ayarla]")),
+			FText::FromString(TEXT("Buhar Vanas\u0131 #{0}: Bas\u0131n\u00E7 Kademe {1}/{2} [E: Ayarla]")),
 			FText::AsNumber(ValveIndex + 1),
 			FText::AsNumber(CurrentStepIndex),
 			FText::AsNumber(MaxStep));

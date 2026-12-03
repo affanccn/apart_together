@@ -25,7 +25,7 @@ AATUncutTapeRecorder::AATUncutTapeRecorder()
 	LabelText->SetVerticalAlignment(EVRTA_TextCenter);
 	LabelText->SetWorldSize(18.0f);
 	LabelText->SetTextRenderColor(FColor(140, 235, 175, 255));
-	LabelText->SetText(FText::FromString(TEXT("USTANIN CIFTI - TAM KAYIT")));
+	LabelText->SetText(FText::FromString(TEXT("USTANIN \u00c7\u0130FT\u0130 - TAM KAYIT")));
 }
 
 void AATUncutTapeRecorder::EndPlay(const EEndPlayReason::Type EndPlayReason)

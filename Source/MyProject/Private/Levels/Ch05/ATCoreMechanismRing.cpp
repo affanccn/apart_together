@@ -53,6 +53,12 @@ void AATCoreMechanismRing::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(AATCoreMechanismRing, CurrentStepIndex);
+	DOREPLIFETIME(AATCoreMechanismRing, bIsLocked);
+}
+
+bool AATCoreMechanismRing::CanInteract_Implementation(APawn* InstigatorPawn) const
+{
+	return !bIsLocked && Super::CanInteract_Implementation(InstigatorPawn);
 }
 
 FText AATCoreMechanismRing::GetInteractionPrompt_Implementation(APawn* InstigatorPawn) const
@@ -94,6 +100,22 @@ void AATCoreMechanismRing::Interact_Implementation(APawn* InstigatorPawn)
 	}
 }
 
+void AATCoreMechanismRing::SetLockedAuthority(bool bNewLocked)
+{
+	if (!HasAuthority() || bIsLocked == bNewLocked)
+	{
+		return;
+	}
+
+	bIsLocked = bNewLocked;
+	OnRep_IsLocked();
+}
+
+void AATCoreMechanismRing::OnRep_IsLocked()
+{
+	RefreshDisplay();
+}
+
 void AATCoreMechanismRing::OnRep_StepIndex()
 {
 	SetActorTickEnabled(true);
@@ -114,12 +136,13 @@ void AATCoreMechanismRing::RefreshDisplay()
 
 	const bool bAligned = IsAligned();
 	StatusText->SetTextRenderColor(bAligned ? FColor(120, 240, 140, 255) : FColor(240, 185, 70, 255));
+	const TCHAR* StateLabel = bIsLocked ? TEXT("KILITLI") : (bAligned ? TEXT("HIZALI") : TEXT("AYARLA"));
 	const FString TextStr = FString::Printf(
 		TEXT("%s: %d/%d\n%s"),
 		*MechanismLabelASCII,
 		CurrentStepIndex,
 		TargetStepIndex,
-		bAligned ? TEXT("HIZALI") : TEXT("AYARLA"));
+		StateLabel);
 	StatusText->SetText(FText::FromString(TextStr));
 }
 

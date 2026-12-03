@@ -59,7 +59,7 @@ FText AATExhaustValve::GetInteractionPrompt_Implementation(APawn* InstigatorPawn
 	}
 
 	return FText::Format(
-		FText::FromString(TEXT("Tahliye Valfi ({0}) [E: Kapat]")),
+		FText::FromString(TEXT("Tahliye Vanas\u0131 ({0}) [E: Kapat]")),
 		FText::FromName(ChamberCode));
 }
 
@@ -78,7 +78,7 @@ void AATExhaustValve::Interact_Implementation(APawn* InstigatorPawn)
 			{
 				GS->Multicast_BroadcastDialogue(
 					FText::FromString(TEXT("KAEL")),
-					FText::FromString(TEXT("Valf bas\u0131n\u00e7la kilitlendi \u2014 3 saniye bekle!")),
+					FText::FromString(TEXT("Vana bas\u0131n\u00e7la kilitlendi \u2014 3 saniye bekle!")),
 					2.5f);
 			}
 			return;
@@ -102,7 +102,7 @@ void AATExhaustValve::Interact_Implementation(APawn* InstigatorPawn)
 			{
 				GS->Multicast_BroadcastDialogue(
 					FText::FromString(TEXT("KAEL")),
-					FText::FromString(TEXT("Bu hat bo\u015F! Yanl\u0131\u015F tahliye valfi \u2014 3 sn kilitlenme! B\u00F6lme kodunu tekrar kontrol et!")),
+					FText::FromString(TEXT("Bu hat bo\u015F! Yanl\u0131\u015F tahliye vanas\u0131 \u2014 3 sn kilitlenme! B\u00F6lme kodunu tekrar kontrol et!")),
 					4.0f);
 			}
 		}

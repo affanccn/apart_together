@@ -76,7 +76,7 @@ FATNotebookEntry AATSymbolWall::MakeArchaeologicalEntryForSymbol(EATSymbolId Sym
 {
 	FATNotebookEntry Entry;
 	Entry.RelatedSymbol = SymbolId;
-	Entry.SequenceIndex = OrderIndex;
+	Entry.SequenceIndex = FMath::Max(0, OrderIndex - 1);
 
 	switch (SymbolId)
 	{
@@ -138,7 +138,7 @@ void AATSymbolWall::Interact_Implementation(APawn* InstigatorPawn)
 		{
 			GS->Multicast_BroadcastDialogue(
 				FText::FromString(TEXT("EIREN")),
-				FText::FromString(TEXT("Duvardaki d\u00F6rt kaz\u0131may\u0131 not defterine ge\u00E7irdim. Kael, [J] ile bakt\u0131\u011F\u0131m \u015Fekilleri sana telsizden tarif edeyim.")),
+				FText::FromString(TEXT("Duvardaki d\u00F6rt kaz\u0131may\u0131 not defterine ge\u00E7irdim. Kael, [Tab / J] ile bakt\u0131\u011F\u0131m \u015Fekilleri sana telsizden tarif edeyim.")),
 				5.0f);
 		}
 	}

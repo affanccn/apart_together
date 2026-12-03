@@ -52,6 +52,7 @@ void AATReunionFinaleZone::BeginPlay()
 	if (ReunionTriggerBox)
 	{
 		ReunionTriggerBox->OnComponentBeginOverlap.AddDynamic(this, &AATReunionFinaleZone::OnReunionBeginOverlap);
+		ReunionTriggerBox->OnComponentEndOverlap.AddDynamic(this, &AATReunionFinaleZone::OnReunionEndOverlap);
 	}
 
 	TryBindGameState();
@@ -136,7 +137,11 @@ void AATReunionFinaleZone::OnReunionBeginOverlap(UPrimitiveComponent* Overlapped
 		bKaelArrived = true;
 	}
 
+#if !UE_BUILD_SHIPPING
 	const bool bSoloTesting = (GS->PlayerArray.Num() <= 1);
+#else
+	const bool bSoloTesting = false;
+#endif
 	if ((bEirenArrived && bKaelArrived) || (bSoloTesting && (bEirenArrived || bKaelArrived)))
 	{
 		bFinaleTriggered = true;
@@ -151,6 +156,31 @@ void AATReunionFinaleZone::OnReunionBeginOverlap(UPrimitiveComponent* Overlapped
 				14.5f,
 				false);
 		}
+	}
+}
+
+void AATReunionFinaleZone::OnReunionEndOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor,
+	UPrimitiveComponent* OtherComp, int32 OtherBodyIndex)
+{
+	if (!HasAuthority() || bFinaleTriggered)
+	{
+		return;
+	}
+
+	const AATPlayerBase* PlayerCharacter = Cast<AATPlayerBase>(OtherActor);
+	if (!PlayerCharacter)
+	{
+		return;
+	}
+
+	const EATPlayerRole OverlapRole = PlayerCharacter->GetPlayerRole();
+	if (OverlapRole == EATPlayerRole::Eiren)
+	{
+		bEirenArrived = false;
+	}
+	else if (OverlapRole == EATPlayerRole::Kael)
+	{
+		bKaelArrived = false;
 	}
 }
 
@@ -176,6 +206,9 @@ void AATReunionFinaleZone::CheckOverlappingPlayersForFinaleAuthority()
 		return;
 	}
 
+	bEirenArrived = false;
+	bKaelArrived = false;
+
 	TArray<AActor*> OverlappingPlayers;
 	ReunionTriggerBox->GetOverlappingActors(OverlappingPlayers, AATPlayerBase::StaticClass());
 	for (AActor* Actor : OverlappingPlayers)
@@ -197,7 +230,11 @@ void AATReunionFinaleZone::CheckOverlappingPlayersForFinaleAuthority()
 		}
 	}
 
+#if !UE_BUILD_SHIPPING
 	const bool bSoloTesting = (GS->PlayerArray.Num() <= 1);
+#else
+	const bool bSoloTesting = false;
+#endif
 	if ((bEirenArrived && bKaelArrived) || (bSoloTesting && (bEirenArrived || bKaelArrived)))
 	{
 		bFinaleTriggered = true;

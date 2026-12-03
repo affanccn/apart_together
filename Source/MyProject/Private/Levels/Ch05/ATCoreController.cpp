@@ -142,6 +142,13 @@ void AATCoreController::NotifyMechanismUpdatedAuthority()
 	}
 
 	bSecretBayUnlocked = true;
+	for (AATCoreMechanismRing* Ring : LinkedMechanisms)
+	{
+		if (Ring)
+		{
+			Ring->SetLockedAuthority(true);
+		}
+	}
 	UWorld* World = GetWorld();
 	AATGameState* GS = World ? World->GetGameState<AATGameState>() : nullptr;
 	SecretBayOpenServerTime = GS ? GS->GetAuthoritativeServerTime() : (World ? World->GetTimeSeconds() : 0.0);

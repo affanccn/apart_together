@@ -54,6 +54,19 @@ static FSlateFontInfo MakeATFont(const FName& Typeface, float Size, int32 Letter
 	return Info;
 }
 
+static FString ToUpperTR(const FString& InStr)
+{
+	FString Out = InStr;
+	Out.ReplaceInline(TEXT("i"), TEXT("\u0130"), ESearchCase::CaseSensitive);
+	Out.ReplaceInline(TEXT("\u0131"), TEXT("I"), ESearchCase::CaseSensitive);
+	Out.ReplaceInline(TEXT("\u015f"), TEXT("\u015e"), ESearchCase::CaseSensitive);
+	Out.ReplaceInline(TEXT("\u011f"), TEXT("\u011e"), ESearchCase::CaseSensitive);
+	Out.ReplaceInline(TEXT("\u00fc"), TEXT("\u00dc"), ESearchCase::CaseSensitive);
+	Out.ReplaceInline(TEXT("\u00f6"), TEXT("\u00d6"), ESearchCase::CaseSensitive);
+	Out.ReplaceInline(TEXT("\u00e7"), TEXT("\u00c7"), ESearchCase::CaseSensitive);
+	return Out.ToUpper();
+}
+
 UATCinematicUIWidget::UATCinematicUIWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
@@ -549,7 +562,7 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 									SNew(STextBlock)
 									.Font(MakeATFont("Bold", 12.0f, 180))
 									.ColorAndOpacity(ATCinematicPalette::SepiaInk)
-									.Text(FText::FromString(TEXT("EIREN'IN G\u00dcNL\u00dc\u011e\u00dc")))
+									.Text(FText::FromString(TEXT("EIREN'\u0130N G\u00dcNL\u00dc\u011e\u00dc")))
 								]
 								+ SVerticalBox::Slot()
 								.AutoHeight()
@@ -2411,7 +2424,7 @@ void UATCinematicUIWidget::HandleDialogueBroadcast(const FText& SpeakerName, con
 		return;
 	}
 
-	const FString SpeakerUpper = SpeakerName.ToString().ToUpper();
+	const FString SpeakerUpper = ToUpperTR(SpeakerName.ToString());
 	SpeakerNameText->SetText(FText::FromString(SpeakerUpper));
 	DialogueBodyText->SetText(DialogueLine);
 
@@ -2571,13 +2584,13 @@ void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 	case 1:
 		ActiveCineBrush = CineCh01Brush;
 		ActiveInterludeBeats.Add({
-			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM I  /  SAHNE 1 OF 3"),
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM I  /  SAHNE 1 / 3"),
 			TEXT("Y \u00dc K S E L \u0130 \u015e"),
 			TEXT("\u201cKald\u0131ra\u00e7lar serbest kald\u0131; iki cam kabin karanl\u0131k \u015faftta ayr\u0131 raylara s\u00fcr\u00fcklendi.\u201d"),
 			FVector2D(-26.0f, 18.0f), FVector2D(18.0f, -12.0f), 1.03f, 1.12f, 4.2f
 		});
 		ActiveInterludeBeats.Add({
-			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM I  /  SAHNE 2 OF 3"),
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM I  /  SAHNE 2 / 3"),
 			TEXT("K A R \u015e I   C A M"),
 			TEXT("\u201cEiren feneriyle \u00fcst kat \u0131zgaras\u0131na y\u00fckselirken, Kael telsizdeki c\u0131z\u0131rt\u0131y\u0131 dinledi.\u201d"),
 			FVector2D(28.0f, 8.0f), FVector2D(-16.0f, -16.0f), 1.10f, 1.18f, 4.2f
@@ -2593,13 +2606,13 @@ void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 	case 2:
 		ActiveCineBrush = CineCh02Brush;
 		ActiveInterludeBeats.Add({
-			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM II  /  SAHNE 1 OF 3"),
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM II  /  SAHNE 1 / 3"),
 			TEXT("U \u00c7 U R U M U N   K I Y I S I"),
 			TEXT("\u201c\u00c7\u00f6ken demir k\u00f6pr\u00fcn\u00fcn ard\u0131nda y\u0131llar\u0131n pas\u0131n\u0131 ta\u015f\u0131yan devasa di\u015fliler duruyordu.\u201d"),
 			FVector2D(-30.0f, -10.0f), FVector2D(16.0f, 14.0f), 1.04f, 1.13f, 4.2f
 		});
 		ActiveInterludeBeats.Add({
-			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM II  /  SAHNE 2 OF 3"),
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM II  /  SAHNE 2 / 3"),
 			TEXT("K A R A N L I \u011e A   \u0130 N \u0130 \u015e"),
 			TEXT("\u201cKurtarma platformundan ge\u00e7erken her saniye a\u015fa\u011f\u0131daki vanalar\u0131n ritmine ba\u011fl\u0131yd\u0131.\u201d"),
 			FVector2D(24.0f, -18.0f), FVector2D(-20.0f, 20.0f), 1.08f, 1.17f, 4.2f
@@ -2607,7 +2620,7 @@ void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 		ActiveInterludeBeats.Add({
 			TEXT("B \u00d6 L \u00dc M   II   T A M A M L A N D I"),
 			TEXT("S E S L E R   L A B \u0130 R E N T \u0130"),
-			TEXT("\u201cDerin taş merdivenler \u0131\u015f\u0131\u011f\u0131 yutan bir labirente a\u00e7\u0131l\u0131yor.\u201d"),
+			TEXT("\u201cDerin ta\u015f merdivenler \u0131\u015f\u0131\u011f\u0131 yutan bir labirente a\u00e7\u0131l\u0131yor.\u201d"),
 			FVector2D(0.0f, 18.0f), FVector2D(0.0f, -8.0f), 1.04f, 1.14f, 4.2f
 		});
 		break;
@@ -2615,15 +2628,15 @@ void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 	case 3:
 		ActiveCineBrush = CineCh03Brush;
 		ActiveInterludeBeats.Add({
-			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM III  /  SAHNE 1 OF 3"),
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM III  /  SAHNE 1 / 3"),
 			TEXT("K I R I K   H A R \u0130 T A"),
-			TEXT("\u201cDuvarlara kaz\u0131nm\u0131\u015f \u015femalar bizi yan\u0131ltmak i\u00e7in de\u011fi\u015ftirilmi\u015fti; kaleyi kurtaran ise dinlemek oldu.\u201d"),
+			TEXT("\u201cDuvarlara kaz\u0131nm\u0131\u015f \u015femalar bizi yan\u0131ltmak i\u00e7in de\u011fi\u015ftirilmi\u015fti; bizi kurtaran ise dinlemek oldu.\u201d"),
 			FVector2D(-22.0f, 14.0f), FVector2D(22.0f, -10.0f), 1.03f, 1.13f, 4.2f
 		});
 		ActiveInterludeBeats.Add({
-			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM III  /  SAHNE 2 OF 3"),
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM III  /  SAHNE 2 / 3"),
 			TEXT("C A M   T A V A N"),
-			TEXT("\u201cTavan\u0131n arkas\u0131ndan ilk kez birbirinize bakt\u0131\u011f\u0131n\u0131zda, ger\u00e7ek \u015feritlerde sakl\u0131yd\u0131.\u201d"),
+			TEXT("\u201cTavan cam\u0131n\u0131n ard\u0131nda yeniden birbirinize bakt\u0131\u011f\u0131n\u0131zda, ger\u00e7ek art\u0131k \u00e7ok yak\u0131ndayd\u0131.\u201d"),
 			FVector2D(18.0f, -12.0f), FVector2D(-18.0f, 12.0f), 1.10f, 1.19f, 4.2f
 		});
 		ActiveInterludeBeats.Add({
@@ -2637,13 +2650,13 @@ void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 	default:
 		ActiveCineBrush = CineCh04Brush;
 		ActiveInterludeBeats.Add({
-			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM IV  /  SAHNE 1 OF 3"),
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM IV  /  SAHNE 1 / 3"),
 			TEXT("\u0130 K \u0130   K U T U P"),
 			TEXT("\u201cS\u0131cak pirin\u00e7 borularla so\u011fuk ta\u015f surlar aras\u0131nda g\u00fc\u00e7 hatlar\u0131 s\u0131rayla uyand\u0131.\u201d"),
 			FVector2D(-26.0f, 0.0f), FVector2D(22.0f, 0.0f), 1.04f, 1.13f, 4.2f
 		});
 		ActiveInterludeBeats.Add({
-			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM IV  /  SAHNE 2 OF 3"),
+			TEXT("ARA SAHNE   \u00b7   B\u00d6L\u00dcM IV  /  SAHNE 2 / 3"),
 			TEXT("B A N T   K A Y D I"),
 			TEXT("\u201cMaren ve Ilya'n\u0131n kesilmi\u015f sesleri, bu deneyin iki ki\u015fi aras\u0131ndaki g\u00fcveni \u00f6l\u00e7t\u00fc\u011f\u00fcn\u00fc kan\u0131tlad\u0131.\u201d"),
 			FVector2D(16.0f, 14.0f), FVector2D(-16.0f, -14.0f), 1.08f, 1.18f, 4.2f

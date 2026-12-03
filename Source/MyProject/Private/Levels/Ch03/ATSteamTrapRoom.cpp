@@ -133,7 +133,7 @@ void AATSteamTrapRoom::OnTrapTriggerBeginOverlap(UPrimitiveComponent* Overlapped
 	{
 		GS->SetChapter3Stage(EATChapter3Stage::SteamTrapActive);
 		const FText Line = FText::Format(
-			FText::FromString(TEXT("Kap\u0131lar kapand\u0131! Oda s\u0131cak buharla doluyor \u2014 B\u00F6lme {0}! Kael, tahliye valfini kapat!")),
+			FText::FromString(TEXT("Kap\u0131lar kapand\u0131! Oda s\u0131cak buharla doluyor \u2014 B\u00F6lme {0}! Kael, tahliye vanas\u0131n\u0131 kapat!")),
 			FText::FromName(ChamberCode));
 		GS->Multicast_BroadcastDialogue(FText::FromString(TEXT("EIREN")), Line, 5.5f);
 	}
