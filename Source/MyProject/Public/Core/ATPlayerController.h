@@ -61,9 +61,20 @@ public:
 	// Runtime Settings, Menu Actions & Audio Helpers
 	static float GetGlobalMouseSensitivity() { return GlobalMouseSensitivity; }
 	static float GetGlobalMasterVolume() { return GlobalMasterVolume; }
+	static float GetGlobalMusicVolume() { return GlobalMusicVolume; }
+	static float GetGlobalSFXVolume() { return GlobalSFXVolume; }
+	static float GetGlobalAmbientVolume() { return GlobalAmbientVolume; }
 	static int32 GetGlobalGraphicsPreset() { return GlobalGraphicsPreset; }
+	static int32 GetGlobalHighestUnlockedChapter() { return GlobalHighestUnlockedChapter; }
+	static int32 GetGlobalLastPlayedChapter() { return GlobalLastPlayedChapter; }
 	static void MarkMainMenuDismissed() { bMainMenuShownThisSession = true; }
 	bool ShouldShowMainMenuOnStart() const;
+
+	void LoadProfileFromDisk();
+	void SaveProfileToDisk();
+	void UnlockChapterProgress(int32 UnlockedChapterIndex, int32 CurrentChapterIndex = 0);
+	void SaveNotebookEntriesToProfile(const TArray<FATNotebookEntry>& Entries);
+	TArray<FATNotebookEntry> LoadNotebookEntriesFromProfile() const;
 
 	void ApplyMouseSensitivity(float NewSensitivity);
 	void ApplyMasterVolume(float NewVolume);
@@ -160,7 +171,13 @@ protected:
 private:
 	static float GlobalMouseSensitivity;
 	static float GlobalMasterVolume;
+	static float GlobalMusicVolume;
+	static float GlobalSFXVolume;
+	static float GlobalAmbientVolume;
 	static int32 GlobalGraphicsPreset;
+	static int32 GlobalHighestUnlockedChapter;
+	static int32 GlobalLastPlayedChapter;
+	static bool bProfileLoadedFromDisk;
 	static bool bMainMenuShownThisSession;
 
 	bool bInputContextsInitialized = false;

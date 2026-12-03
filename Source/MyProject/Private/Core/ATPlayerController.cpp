@@ -7,6 +7,7 @@
 #include "Components/AudioComponent.h"
 #include "Core/ATGameMode.h"
 #include "Core/ATGameState.h"
+#include "Core/ATSaveGame.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
@@ -27,7 +28,13 @@
 
 float AATPlayerController::GlobalMouseSensitivity = 1.0f;
 float AATPlayerController::GlobalMasterVolume = 0.85f;
+float AATPlayerController::GlobalMusicVolume = 0.80f;
+float AATPlayerController::GlobalSFXVolume = 1.0f;
+float AATPlayerController::GlobalAmbientVolume = 0.90f;
 int32 AATPlayerController::GlobalGraphicsPreset = 1;
+int32 AATPlayerController::GlobalHighestUnlockedChapter = 1;
+int32 AATPlayerController::GlobalLastPlayedChapter = 1;
+bool AATPlayerController::bProfileLoadedFromDisk = false;
 bool AATPlayerController::bMainMenuShownThisSession = false;
 
 AATPlayerController::AATPlayerController()
@@ -41,6 +48,23 @@ void AATPlayerController::BeginPlay()
 	if (!IsLocalController())
 	{
 		return;
+	}
+
+	if (!bProfileLoadedFromDisk)
+	{
+		LoadProfileFromDisk();
+		ApplyGraphicsPreset(GlobalGraphicsPreset);
+	}
+
+	if (const UWorld* World = GetWorld())
+	{
+		const FString MapName = World->GetMapName();
+		int32 CurrentChapter = 1;
+		if (MapName.Contains(TEXT("Ch05"))) { CurrentChapter = 5; }
+		else if (MapName.Contains(TEXT("Ch04"))) { CurrentChapter = 4; }
+		else if (MapName.Contains(TEXT("Ch03"))) { CurrentChapter = 3; }
+		else if (MapName.Contains(TEXT("Ch02"))) { CurrentChapter = 2; }
+		UnlockChapterProgress(CurrentChapter, CurrentChapter);
 	}
 
 	if (!bInputContextsInitialized)
@@ -702,9 +726,92 @@ void AATPlayerController::RefreshChapterAmbientAudio()
 	StartChapterAmbientAudio();
 }
 
+void AATPlayerController::LoadProfileFromDisk()
+{
+	bProfileLoadedFromDisk = true;
+	if (const UATSaveGame* Profile = UATSaveGame::LoadOrCreate())
+	{
+		GlobalMouseSensitivity = FMath::Clamp(Profile->MouseSensitivity, 0.3f, 2.5f);
+		GlobalMasterVolume = FMath::Clamp(Profile->MasterVolume, 0.0f, 1.0f);
+		GlobalMusicVolume = FMath::Clamp(Profile->MusicVolume, 0.0f, 1.0f);
+		GlobalSFXVolume = FMath::Clamp(Profile->SFXVolume, 0.0f, 1.0f);
+		GlobalAmbientVolume = FMath::Clamp(Profile->AmbientVolume, 0.0f, 1.0f);
+		GlobalGraphicsPreset = FMath::Clamp(Profile->GraphicsPreset, 0, 2);
+		GlobalHighestUnlockedChapter = FMath::Clamp(Profile->HighestUnlockedChapter, 1, 5);
+		GlobalLastPlayedChapter = FMath::Clamp(Profile->LastPlayedChapter, 1, 5);
+	}
+}
+
+void AATPlayerController::SaveProfileToDisk()
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	if (UATSaveGame* Profile = UATSaveGame::LoadOrCreate())
+	{
+		Profile->MouseSensitivity = GlobalMouseSensitivity;
+		Profile->MasterVolume = GlobalMasterVolume;
+		Profile->MusicVolume = GlobalMusicVolume;
+		Profile->SFXVolume = GlobalSFXVolume;
+		Profile->AmbientVolume = GlobalAmbientVolume;
+		Profile->GraphicsPreset = GlobalGraphicsPreset;
+		Profile->HighestUnlockedChapter = FMath::Max(Profile->HighestUnlockedChapter, GlobalHighestUnlockedChapter);
+		Profile->LastPlayedChapter = GlobalLastPlayedChapter;
+		UATSaveGame::SaveProfile(Profile);
+	}
+}
+
+void AATPlayerController::UnlockChapterProgress(int32 UnlockedChapterIndex, int32 CurrentChapterIndex)
+{
+	if (!IsLocalController())
+	{
+		return;
+	}
+
+	const int32 ClampedUnlocked = FMath::Clamp(UnlockedChapterIndex, 1, 5);
+	const int32 ClampedCurrent = (CurrentChapterIndex >= 1 && CurrentChapterIndex <= 5) ? CurrentChapterIndex : GlobalLastPlayedChapter;
+	const bool bChanged = (ClampedUnlocked > GlobalHighestUnlockedChapter) || (ClampedCurrent != GlobalLastPlayedChapter);
+	GlobalHighestUnlockedChapter = FMath::Max(GlobalHighestUnlockedChapter, ClampedUnlocked);
+	GlobalLastPlayedChapter = FMath::Clamp(ClampedCurrent, 1, 5);
+	if (bChanged)
+	{
+		SaveProfileToDisk();
+	}
+}
+
+void AATPlayerController::SaveNotebookEntriesToProfile(const TArray<FATNotebookEntry>& Entries)
+{
+	if (!IsLocalController() || Entries.IsEmpty())
+	{
+		return;
+	}
+
+	if (UATSaveGame* Profile = UATSaveGame::LoadOrCreate())
+	{
+		const int32 BeforeCount = Profile->SavedNotebookEntries.Num();
+		Profile->MergeNotebookEntries(Entries);
+		if (Profile->SavedNotebookEntries.Num() != BeforeCount)
+		{
+			UATSaveGame::SaveProfile(Profile);
+		}
+	}
+}
+
+TArray<FATNotebookEntry> AATPlayerController::LoadNotebookEntriesFromProfile() const
+{
+	if (const UATSaveGame* Profile = UATSaveGame::LoadOrCreate())
+	{
+		return Profile->SavedNotebookEntries;
+	}
+	return TArray<FATNotebookEntry>();
+}
+
 void AATPlayerController::ApplyMouseSensitivity(float NewSensitivity)
 {
 	GlobalMouseSensitivity = FMath::Clamp(NewSensitivity, 0.3f, 2.5f);
+	SaveProfileToDisk();
 }
 
 void AATPlayerController::ApplyMasterVolume(float NewVolume)
@@ -717,10 +824,12 @@ void AATPlayerController::ApplyMasterVolume(float NewVolume)
 			AudioDev->SetTransientPrimaryVolume(GlobalMasterVolume);
 		}
 	}
+	SaveProfileToDisk();
 }
 
 void AATPlayerController::ApplyGraphicsPreset(int32 PresetIndex)
 {
+	const bool bPresetChanged = (GlobalGraphicsPreset != FMath::Clamp(PresetIndex, 0, 2));
 	GlobalGraphicsPreset = FMath::Clamp(PresetIndex, 0, 2);
 	if (UGameUserSettings* UserSettings = UGameUserSettings::GetGameUserSettings())
 	{
@@ -733,6 +842,11 @@ void AATPlayerController::ApplyGraphicsPreset(int32 PresetIndex)
 		? TEXT("r.ScreenPercentage 70")
 		: (GlobalGraphicsPreset == 1 ? TEXT("r.ScreenPercentage 80") : TEXT("r.ScreenPercentage 95"));
 	ConsoleCommand(ScreenPctCmd, false);
+
+	if (bPresetChanged)
+	{
+		SaveProfileToDisk();
+	}
 }
 
 void AATPlayerController::HostCoopSession()
@@ -759,6 +873,7 @@ void AATPlayerController::TravelToChapterByIndex(int32 ChapterIndex)
 {
 	bMainMenuShownThisSession = true;
 	SetGameplayPaused(false);
+	UnlockChapterProgress(ChapterIndex, ChapterIndex);
 
 	switch (ChapterIndex)
 	{

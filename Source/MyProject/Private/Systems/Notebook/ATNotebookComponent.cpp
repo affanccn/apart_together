@@ -2,6 +2,7 @@
 
 #include "Systems/Notebook/ATNotebookComponent.h"
 #include "Characters/ATPlayerBase.h"
+#include "Core/ATPlayerController.h"
 #include "Core/ATPlayerState.h"
 #include "Systems/WalkieTalkie/ATWalkieTalkieComponent.h"
 #include "Net/UnrealNetwork.h"
@@ -27,15 +28,37 @@ void UATNotebookComponent::SyncFromPlayerStateAuthority()
 		return;
 	}
 
-	if (const AATPlayerState* ATPS = OwnerPawn->GetPlayerState<AATPlayerState>())
+	if (AATPlayerState* ATPS = OwnerPawn->GetPlayerState<AATPlayerState>())
 	{
 		bool bChanged = false;
-		for (const FATNotebookEntry& SavedEntry : ATPS->GetSavedNotebookEntries())
+		const TArray<FATNotebookEntry>& StateEntries = ATPS->GetSavedNotebookEntries();
+		if (StateEntries.Num() > 0)
 		{
-			if (!SavedEntry.EntryId.IsNone() && !HasEntry(SavedEntry.EntryId))
+			for (const FATNotebookEntry& SavedEntry : StateEntries)
 			{
-				Entries.Add(SavedEntry);
-				bChanged = true;
+				if (!SavedEntry.EntryId.IsNone() && !HasEntry(SavedEntry.EntryId))
+				{
+					Entries.Add(SavedEntry);
+					bChanged = true;
+				}
+			}
+		}
+		else if (OwnerPawn->IsLocallyControlled())
+		{
+			if (const AATPlayerController* ATPC = Cast<AATPlayerController>(OwnerPawn->GetController()))
+			{
+				for (const FATNotebookEntry& DiskEntry : ATPC->LoadNotebookEntriesFromProfile())
+				{
+					if (!DiskEntry.EntryId.IsNone() && !HasEntry(DiskEntry.EntryId))
+					{
+						Entries.Add(DiskEntry);
+						bChanged = true;
+					}
+				}
+				if (bChanged)
+				{
+					ATPS->SetSavedNotebookEntriesAuthority(Entries);
+				}
 			}
 		}
 
@@ -152,5 +175,15 @@ bool UATNotebookComponent::HasEntry(FName EntryId) const
 
 void UATNotebookComponent::OnRep_Entries()
 {
+	if (const APawn* OwnerPawn = Cast<APawn>(GetOwner()))
+	{
+		if (OwnerPawn->IsLocallyControlled())
+		{
+			if (AATPlayerController* ATPC = Cast<AATPlayerController>(OwnerPawn->GetController()))
+			{
+				ATPC->SaveNotebookEntriesToProfile(Entries);
+			}
+		}
+	}
 	OnNotebookUpdated.Broadcast();
 }

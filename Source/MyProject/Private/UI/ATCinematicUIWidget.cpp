@@ -2326,6 +2326,11 @@ void UATCinematicUIWidget::PurgeLegacyPrototypeWidgets()
 
 void UATCinematicUIWidget::ShowChapterEndScreen(int32 CompletedChapterIndex)
 {
+	if (AATPlayerController* PC = OwningATController.Get())
+	{
+		PC->UnlockChapterProgress(FMath::Clamp(CompletedChapterIndex + 1, 1, 5), CompletedChapterIndex);
+	}
+
 	CloseNotebook();
 	ClosePauseMenu();
 	DismissMainMenu();
