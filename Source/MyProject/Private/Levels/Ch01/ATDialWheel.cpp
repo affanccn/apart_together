@@ -176,9 +176,9 @@ void AATDialWheel::Tick(float DeltaTime)
 
 	if (DialMaterials.IsValidIndex(CurrentSymbolIndex) && DialMaterials[CurrentSymbolIndex])
 	{
-		DetentPulseAlpha = FMath::FInterpTo(DetentPulseAlpha, 0.0f, DeltaTime, 14.0f);
-		const float PulseScale = 1.0f + 0.05f * DetentPulseAlpha;
-		MeshComponent->SetRelativeScale3D(FVector(PulseScale));
+		DetentPulseAlpha = FMath::FInterpTo(DetentPulseAlpha, 0.0f, DeltaTime, 16.0f);
+		const float DetentRollDeg = -18.0f * DetentPulseAlpha;
+		MeshComponent->SetRelativeRotation(FRotator(0.0f, 0.0f, DetentRollDeg));
 		if (DetentPulseAlpha > 0.01f)
 		{
 			bKeepTicking = true;
@@ -186,7 +186,7 @@ void AATDialWheel::Tick(float DeltaTime)
 		else
 		{
 			DetentPulseAlpha = 0.0f;
-			MeshComponent->SetRelativeScale3D(FVector(1.0f));
+			MeshComponent->SetRelativeRotation(FRotator::ZeroRotator);
 		}
 	}
 	else
