@@ -3,6 +3,7 @@ Build/
 DerivedDataCache/
 Intermediate/
 Saved/
+Packaged/
 .vs/
 .vscode/
 .idea/
