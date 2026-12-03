@@ -2824,6 +2824,8 @@ void UATCinematicUIWidget::UpdateInputModeForOverlays()
 		bBadEndingVisible ||
 		bCreditsVisible;
 
+	PC->SetGameplayInputSuppressed(bNeedCursor);
+
 	if (bNeedCursor)
 	{
 		TSharedPtr<SWidget> FocusTarget;

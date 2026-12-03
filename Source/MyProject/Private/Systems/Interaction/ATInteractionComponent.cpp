@@ -59,6 +59,7 @@ void UATInteractionComponent::UpdateFocusTrace()
 
 	AActor* NewFocusedActor = nullptr;
 	FText NewPrompt = FText::GetEmpty();
+	FVector NewHitLocation = FVector::ZeroVector;
 
 	if (World->LineTraceSingleByChannel(HitResult, TraceStart, TraceEnd, TraceChannel, QueryParams))
 	{
@@ -69,10 +70,12 @@ void UATInteractionComponent::UpdateFocusTrace()
 			{
 				NewFocusedActor = HitActor;
 				NewPrompt = IATInteractableInterface::Execute_GetInteractionPrompt(HitActor, OwnerPawn);
+				NewHitLocation = HitResult.ImpactPoint;
 			}
 		}
 	}
 
+	LastFocusedHitLocation = NewHitLocation;
 	const bool bActorChanged = (CurrentFocusedActor.Get() != NewFocusedActor);
 	const bool bPromptChanged = !CurrentPrompt.EqualTo(NewPrompt);
 
@@ -109,11 +112,11 @@ void UATInteractionComponent::TryInteract()
 		{
 			ATPlayer->TriggerLocalInteractKick();
 		}
-		Server_RequestInteract(TargetActor);
+		Server_RequestInteract(TargetActor, LastFocusedHitLocation);
 	}
 }
 
-void UATInteractionComponent::Server_RequestInteract_Implementation(AActor* TargetActor)
+void UATInteractionComponent::Server_RequestInteract_Implementation(AActor* TargetActor, FVector_NetQuantize ClientHitLocation)
 {
 	APawn* OwnerPawn = Cast<APawn>(GetOwner());
 	UWorld* World = GetWorld();
@@ -148,7 +151,11 @@ void UATInteractionComponent::Server_RequestInteract_Implementation(AActor* Targ
 		return !bHit || HitResult.GetActor() == TargetActor;
 	};
 
-	if (!HasClearLineToPoint(TargetCenter) && !HasClearLineToPoint(ClosestPoint))
+	const bool bValidClientHit = !ClientHitLocation.IsNearlyZero()
+		&& (!TargetBox.IsValid || TargetBox.ExpandBy(35.0f).IsInsideOrOn(ClientHitLocation))
+		&& FVector::DistSquared(ViewLoc, ClientHitLocation) <= FMath::Square(MaxAllowedDistance);
+
+	if (!HasClearLineToPoint(TargetCenter) && !HasClearLineToPoint(ClosestPoint) && (!bValidClientHit || !HasClearLineToPoint(ClientHitLocation)))
 	{
 		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestInteract rejected for %s: blocked by geometry."), *GetNameSafe(TargetActor));
 		return;

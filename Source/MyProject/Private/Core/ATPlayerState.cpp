@@ -24,7 +24,7 @@ void AATPlayerState::CopyProperties(APlayerState* PlayerState)
 	if (AATPlayerState* NewATPS = Cast<AATPlayerState>(PlayerState))
 	{
 		NewATPS->PlayerRole = PlayerRole;
-		NewATPS->bIsTalkingOnRadio = bIsTalkingOnRadio;
+		NewATPS->bIsTalkingOnRadio = false;
 		NewATPS->SavedNotebookEntries = SavedNotebookEntries;
 	}
 }

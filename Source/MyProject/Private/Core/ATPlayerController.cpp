@@ -434,6 +434,11 @@ void AATPlayerController::SetupInputComponent()
 
 void AATPlayerController::OnInteractPressed()
 {
+	if (IsGameplayInputBlockedByOverlay())
+	{
+		return;
+	}
+
 	if (AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (PlayerBase->IsHangingOnLedge())
@@ -451,6 +456,11 @@ void AATPlayerController::OnInteractPressed()
 
 void AATPlayerController::OnWalkiePressed()
 {
+	if (IsGameplayInputBlockedByOverlay())
+	{
+		return;
+	}
+
 	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Pressed (Pawn=%s)"), *GetNameSafe(GetPawn()));
 	PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Sci-Fi_Interface_8-1_Cue.Sci-Fi_Interface_8-1_Cue"), 0.28f, 1.18f);
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
@@ -465,7 +475,10 @@ void AATPlayerController::OnWalkiePressed()
 void AATPlayerController::OnWalkieReleased()
 {
 	UE_LOG(LogApartTogether, Log, TEXT("Input: Walkie [V] Released (Pawn=%s)"), *GetNameSafe(GetPawn()));
-	PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Sci-Fi_Interface_8-1_Cue.Sci-Fi_Interface_8-1_Cue"), 0.22f, 0.86f);
+	if (!IsGameplayInputBlockedByOverlay())
+	{
+		PlayUISound(TEXT("/Game/Free_Sounds_Pack/cue/Sci-Fi_Interface_8-1_Cue.Sci-Fi_Interface_8-1_Cue"), 0.22f, 0.86f);
+	}
 	if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
@@ -477,6 +490,21 @@ void AATPlayerController::OnWalkieReleased()
 
 void AATPlayerController::OnNotebookPressed()
 {
+	if (CinematicUIWidget)
+	{
+		const bool bOtherModalOpen =
+			CinematicUIWidget->IsMainMenuVisible() ||
+			CinematicUIWidget->IsPauseMenuVisible() ||
+			CinematicUIWidget->IsSettingsOpen() ||
+			CinematicUIWidget->IsChapterEndVisible() ||
+			CinematicUIWidget->IsBadEndingVisible() ||
+			CinematicUIWidget->IsCreditsVisible();
+		if (bOtherModalOpen && !CinematicUIWidget->IsNotebookOpen())
+		{
+			return;
+		}
+	}
+
 	const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>();
 	if (!PlayerBase || !PlayerBase->HasNotebookAccess())
 	{
@@ -580,6 +608,11 @@ void AATPlayerController::OnCancelOverlayPressed()
 
 void AATPlayerController::OnLanternTogglePressed()
 {
+	if (IsGameplayInputBlockedByOverlay())
+	{
+		return;
+	}
+
 	if (AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
 	{
 		if (PlayerBase->HasNotebookAccess())
@@ -614,7 +647,7 @@ void AATPlayerController::Server_DebugSwitchRole_Implementation()
 
 void AATPlayerController::RequestTravelToChapter2()
 {
-	if (IsLocalController())
+	if (IsLocalController() && IsHostAuthorizedController())
 	{
 		Server_RequestTravelToChapter2();
 	}
@@ -622,6 +655,12 @@ void AATPlayerController::RequestTravelToChapter2()
 
 void AATPlayerController::Server_RequestTravelToChapter2_Implementation()
 {
+	if (!IsHostAuthorizedController())
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToChapter2 rejected: non-host controller %s."), *GetNameSafe(this));
+		return;
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
@@ -633,7 +672,7 @@ void AATPlayerController::Server_RequestTravelToChapter2_Implementation()
 
 void AATPlayerController::RequestTravelToChapter3()
 {
-	if (IsLocalController())
+	if (IsLocalController() && IsHostAuthorizedController())
 	{
 		Server_RequestTravelToChapter3();
 	}
@@ -641,6 +680,12 @@ void AATPlayerController::RequestTravelToChapter3()
 
 void AATPlayerController::Server_RequestTravelToChapter3_Implementation()
 {
+	if (!IsHostAuthorizedController())
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToChapter3 rejected: non-host controller %s."), *GetNameSafe(this));
+		return;
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
@@ -652,7 +697,7 @@ void AATPlayerController::Server_RequestTravelToChapter3_Implementation()
 
 void AATPlayerController::RequestTravelToChapter4()
 {
-	if (IsLocalController())
+	if (IsLocalController() && IsHostAuthorizedController())
 	{
 		Server_RequestTravelToChapter4();
 	}
@@ -660,6 +705,12 @@ void AATPlayerController::RequestTravelToChapter4()
 
 void AATPlayerController::Server_RequestTravelToChapter4_Implementation()
 {
+	if (!IsHostAuthorizedController())
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToChapter4 rejected: non-host controller %s."), *GetNameSafe(this));
+		return;
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
@@ -671,7 +722,7 @@ void AATPlayerController::Server_RequestTravelToChapter4_Implementation()
 
 void AATPlayerController::RequestTravelToChapter5()
 {
-	if (IsLocalController())
+	if (IsLocalController() && IsHostAuthorizedController())
 	{
 		Server_RequestTravelToChapter5();
 	}
@@ -679,6 +730,12 @@ void AATPlayerController::RequestTravelToChapter5()
 
 void AATPlayerController::Server_RequestTravelToChapter5_Implementation()
 {
+	if (!IsHostAuthorizedController())
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToChapter5 rejected: non-host controller %s."), *GetNameSafe(this));
+		return;
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
@@ -702,14 +759,17 @@ void AATPlayerController::Server_RequestRetryCh05Decision_Implementation()
 	{
 		if (AATGameState* ATGS = World->GetGameState<AATGameState>())
 		{
-			ATGS->ResetCh05DecisionAuthority();
+			if (ATGS->GetChapter5Stage() == EATChapter5Stage::BadEndingLocked)
+			{
+				ATGS->ResetCh05DecisionAuthority();
+			}
 		}
 	}
 }
 
 void AATPlayerController::RequestTravelToNextChapter()
 {
-	if (IsLocalController())
+	if (IsLocalController() && IsHostAuthorizedController())
 	{
 		Server_RequestTravelToNextChapter();
 	}
@@ -717,11 +777,34 @@ void AATPlayerController::RequestTravelToNextChapter()
 
 void AATPlayerController::Server_RequestTravelToNextChapter_Implementation()
 {
+	if (!IsHostAuthorizedController())
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestTravelToNextChapter rejected: non-host controller %s."), *GetNameSafe(this));
+		return;
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
 		{
 			ATGM->TravelToNextChapterAuthority();
+		}
+	}
+}
+
+void AATPlayerController::Server_RequestRestartCurrentChapter_Implementation(int32 ChapterIndex)
+{
+	if (!IsHostAuthorizedController())
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("Server_RequestRestartCurrentChapter rejected: non-host controller %s."), *GetNameSafe(this));
+		return;
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		if (AATGameMode* ATGM = World->GetAuthGameMode<AATGameMode>())
+		{
+			ATGM->TravelToChapterByIndexAuthority(ChapterIndex);
 		}
 	}
 }
@@ -942,22 +1025,31 @@ void AATPlayerController::TravelToChapterByIndex(int32 ChapterIndex)
 
 void AATPlayerController::RestartCurrentChapter()
 {
+	if (!IsHostAuthorizedController())
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("RestartCurrentChapter ignored on non-host client."));
+		return;
+	}
+
+	bMainMenuShownThisSession = true;
 	SetGameplayPaused(false);
+	int32 ChapterIndex = 1;
 	if (const UWorld* World = GetWorld())
 	{
 		const FString CurrentMap = World->GetMapName();
-		if (CurrentMap.Contains(TEXT("Ch02")))      { TravelToChapterByIndex(2); return; }
-		if (CurrentMap.Contains(TEXT("Ch03")))      { TravelToChapterByIndex(3); return; }
-		if (CurrentMap.Contains(TEXT("Ch04")))      { TravelToChapterByIndex(4); return; }
-		if (CurrentMap.Contains(TEXT("Ch05")))      { TravelToChapterByIndex(5); return; }
+		if (CurrentMap.Contains(TEXT("Ch02")))      { ChapterIndex = 2; }
+		else if (CurrentMap.Contains(TEXT("Ch03"))) { ChapterIndex = 3; }
+		else if (CurrentMap.Contains(TEXT("Ch04"))) { ChapterIndex = 4; }
+		else if (CurrentMap.Contains(TEXT("Ch05"))) { ChapterIndex = 5; }
 	}
-	TravelToChapterByIndex(1);
+	Server_RequestRestartCurrentChapter(ChapterIndex);
 }
 
 void AATPlayerController::ReturnToMainMenu()
 {
 	bMainMenuShownThisSession = false;
 	SetGameplayPaused(false);
+	SetGameplayInputSuppressed(false);
 	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/ApartTogether/Levels/Ch01_Awakening/Lvl_Ch01_Awakening")), true, TEXT(""));
 }
 
@@ -965,6 +1057,53 @@ void AATPlayerController::QuitGameRequested()
 {
 	SetGameplayPaused(false);
 	UKismetSystemLibrary::QuitGame(this, this, EQuitPreference::Quit, false);
+}
+
+bool AATPlayerController::IsGameplayInputBlockedByOverlay() const
+{
+	if (bGameplayInputSuppressed)
+	{
+		return true;
+	}
+
+	if (!CinematicUIWidget)
+	{
+		return false;
+	}
+
+	return CinematicUIWidget->IsMainMenuVisible() ||
+		CinematicUIWidget->IsPauseMenuVisible() ||
+		CinematicUIWidget->IsSettingsOpen() ||
+		CinematicUIWidget->IsNotebookOpen() ||
+		CinematicUIWidget->IsChapterEndVisible() ||
+		CinematicUIWidget->IsBadEndingVisible() ||
+		CinematicUIWidget->IsCreditsVisible();
+}
+
+void AATPlayerController::SetGameplayInputSuppressed(bool bSuppress)
+{
+	if (!IsLocalController() || bGameplayInputSuppressed == bSuppress)
+	{
+		return;
+	}
+
+	bGameplayInputSuppressed = bSuppress;
+	SetIgnoreMoveInput(bSuppress);
+	SetIgnoreLookInput(bSuppress);
+
+	if (bSuppress)
+	{
+		if (const AATPlayerBase* PlayerBase = GetPawn<AATPlayerBase>())
+		{
+			if (UATWalkieTalkieComponent* WalkieComp = PlayerBase->GetWalkieTalkieComponent())
+			{
+				if (WalkieComp->IsTransmitting())
+				{
+					WalkieComp->StopTransmit();
+				}
+			}
+		}
+	}
 }
 
 void AATPlayerController::SetGameplayPaused(bool bPause)

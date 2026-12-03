@@ -19,6 +19,7 @@ public:
 	AATGameMode();
 
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
 	virtual UClass* GetDefaultPawnClassForController_Implementation(AController* InController) override;
 	virtual AActor* ChoosePlayerStart_Implementation(AController* Player) override;
 
@@ -41,9 +42,13 @@ public:
 	void TravelToNextChapterAuthority();
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
+	bool TravelToChapterByIndexAuthority(int32 ChapterIndex);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|Progression")
 	void HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer);
 
 protected:
+	bool ExecuteServerTravelAuthority(const FString& MapPath);
 	EATPlayerRole AssignOrGetRoleForController(AController* Controller);
 	AActor* FindPlayerStartByTag(FName TagName) const;
 
@@ -58,6 +63,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Spawning")
 	FName KaelSpawnTag = FName("Spawn_Kael");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Progression")
+	FString Chapter1MapPath = TEXT("/Game/ApartTogether/Levels/Ch01_Awakening/Lvl_Ch01_Awakening");
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Progression")
 	FString Chapter2MapPath = TEXT("/Game/ApartTogether/Levels/Ch02_GearHall/Lvl_Ch02_GearHall");

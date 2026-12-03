@@ -31,6 +31,19 @@ void AATGameMode::PostLogin(APlayerController* NewPlayer)
 	UE_LOG(LogApartTogether, Log, TEXT("PostLogin: %s assigned role %d"), *GetNameSafe(NewPlayer), static_cast<int32>(AssignedRole));
 }
 
+void AATGameMode::Logout(AController* Exiting)
+{
+	if (Exiting)
+	{
+		if (AATPlayerState* ATPS = Exiting->GetPlayerState<AATPlayerState>())
+		{
+			ATPS->SetIsTalkingOnRadio(false);
+		}
+		UE_LOG(LogApartTogether, Log, TEXT("Logout: %s disconnected cleanly."), *GetNameSafe(Exiting));
+	}
+	Super::Logout(Exiting);
+}
+
 EATPlayerRole AATGameMode::AssignOrGetRoleForController(AController* Controller)
 {
 	if (!Controller)
@@ -74,7 +87,13 @@ EATPlayerRole AATGameMode::AssignOrGetRoleForController(AController* Controller)
 		}
 	}
 
-	const EATPlayerRole ChosenRole = !bEirenTaken ? EATPlayerRole::Eiren : (!bKaelTaken ? EATPlayerRole::Kael : EATPlayerRole::Eiren);
+	if (bEirenTaken && bKaelTaken)
+	{
+		UE_LOG(LogApartTogether, Warning, TEXT("AssignOrGetRoleForController: Both Eiren and Kael slots are occupied; %s receives None."), *GetNameSafe(Controller));
+		return EATPlayerRole::None;
+	}
+
+	const EATPlayerRole ChosenRole = !bEirenTaken ? EATPlayerRole::Eiren : EATPlayerRole::Kael;
 	ATPS->SetPlayerRole(ChosenRole);
 	return ChosenRole;
 }
@@ -205,84 +224,62 @@ void AATGameMode::HandleDebugSwitchRole(AATPlayerController* RequestingPC)
 #endif
 }
 
-void AATGameMode::TravelToChapter2Authority()
+bool AATGameMode::ExecuteServerTravelAuthority(const FString& MapPath)
 {
-	if (bTravelInProgress || Chapter2MapPath.IsEmpty())
+	if (bTravelInProgress || MapPath.IsEmpty())
 	{
-		return;
+		return false;
 	}
 
-	if (UWorld* World = GetWorld())
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_Client)
 	{
-		if (World->GetNetMode() == NM_Client)
-		{
-			return;
-		}
-		bTravelInProgress = true;
-		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter2MapPath);
-		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter2Authority: ServerTravel -> %s"), *TravelURL);
-		World->ServerTravel(TravelURL, false);
+		return false;
 	}
+
+	bTravelInProgress = true;
+	const FString TravelURL = FString::Printf(TEXT("%s?listen"), *MapPath);
+	UE_LOG(LogApartTogether, Log, TEXT("ExecuteServerTravelAuthority: ServerTravel -> %s"), *TravelURL);
+	if (!World->ServerTravel(TravelURL, false))
+	{
+		bTravelInProgress = false;
+		UE_LOG(LogApartTogether, Error, TEXT("ExecuteServerTravelAuthority: ServerTravel failed for %s; reset bTravelInProgress."), *TravelURL);
+		return false;
+	}
+	return true;
+}
+
+bool AATGameMode::TravelToChapterByIndexAuthority(int32 ChapterIndex)
+{
+	switch (ChapterIndex)
+	{
+	case 1: return ExecuteServerTravelAuthority(Chapter1MapPath);
+	case 2: return ExecuteServerTravelAuthority(Chapter2MapPath);
+	case 3: return ExecuteServerTravelAuthority(Chapter3MapPath);
+	case 4: return ExecuteServerTravelAuthority(Chapter4MapPath);
+	case 5: return ExecuteServerTravelAuthority(Chapter5MapPath);
+	default: return false;
+	}
+}
+
+void AATGameMode::TravelToChapter2Authority()
+{
+	ExecuteServerTravelAuthority(Chapter2MapPath);
 }
 
 void AATGameMode::TravelToChapter3Authority()
 {
-	if (bTravelInProgress || Chapter3MapPath.IsEmpty())
-	{
-		return;
-	}
-
-	if (UWorld* World = GetWorld())
-	{
-		if (World->GetNetMode() == NM_Client)
-		{
-			return;
-		}
-		bTravelInProgress = true;
-		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter3MapPath);
-		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter3Authority: ServerTravel -> %s"), *TravelURL);
-		World->ServerTravel(TravelURL, false);
-	}
+	ExecuteServerTravelAuthority(Chapter3MapPath);
 }
 
 void AATGameMode::TravelToChapter4Authority()
 {
-	if (bTravelInProgress || Chapter4MapPath.IsEmpty())
-	{
-		return;
-	}
-
-	if (UWorld* World = GetWorld())
-	{
-		if (World->GetNetMode() == NM_Client)
-		{
-			return;
-		}
-		bTravelInProgress = true;
-		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter4MapPath);
-		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter4Authority: ServerTravel -> %s"), *TravelURL);
-		World->ServerTravel(TravelURL, false);
-	}
+	ExecuteServerTravelAuthority(Chapter4MapPath);
 }
 
 void AATGameMode::TravelToChapter5Authority()
 {
-	if (bTravelInProgress || Chapter5MapPath.IsEmpty())
-	{
-		return;
-	}
-
-	if (UWorld* World = GetWorld())
-	{
-		if (World->GetNetMode() == NM_Client)
-		{
-			return;
-		}
-		bTravelInProgress = true;
-		const FString TravelURL = FString::Printf(TEXT("%s?listen"), *Chapter5MapPath);
-		UE_LOG(LogApartTogether, Log, TEXT("TravelToChapter5Authority: ServerTravel -> %s"), *TravelURL);
-		World->ServerTravel(TravelURL, false);
-	}
+	ExecuteServerTravelAuthority(Chapter5MapPath);
 }
 
 void AATGameMode::TravelToNextChapterAuthority()

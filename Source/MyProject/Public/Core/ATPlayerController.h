@@ -86,6 +86,9 @@ public:
 	void ReturnToMainMenu();
 	void QuitGameRequested();
 	void SetGameplayPaused(bool bPause);
+	void SetGameplayInputSuppressed(bool bSuppress);
+	bool IsGameplayInputBlockedByOverlay() const;
+	bool IsHostAuthorizedController() const { return HasAuthority() && IsLocalController(); }
 	void PlayUISound(const TCHAR* AssetPath, float Volume = 0.50f, float Pitch = 1.0f);
 	void RefreshChapterAmbientAudio();
 
@@ -154,6 +157,9 @@ protected:
 	UFUNCTION(Server, Reliable)
 	void Server_RequestTravelToNextChapter();
 
+	UFUNCTION(Server, Reliable)
+	void Server_RequestRestartCurrentChapter(int32 ChapterIndex);
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ApartTogether|Input")
 	TArray<TObjectPtr<UInputMappingContext>> DefaultMappingContexts;
 
@@ -197,6 +203,7 @@ private:
 	static bool bMainMenuShownThisSession;
 
 	bool bInputContextsInitialized = false;
+	bool bGameplayInputSuppressed = false;
 	TWeakObjectPtr<AATPlayerBase> BoundPawn;
 	FTimerHandle InitUITimerHandle;
 

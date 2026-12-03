@@ -35,7 +35,7 @@ public:
 
 protected:
 	UFUNCTION(Server, Reliable)
-	void Server_RequestInteract(AActor* TargetActor);
+	void Server_RequestInteract(AActor* TargetActor, FVector_NetQuantize ClientHitLocation);
 
 	void UpdateFocusTrace();
 
@@ -54,4 +54,6 @@ private:
 
 	UPROPERTY(Transient)
 	FText CurrentPrompt;
+
+	FVector LastFocusedHitLocation = FVector::ZeroVector;
 };

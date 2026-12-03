@@ -23,6 +23,7 @@ public:
 	UATWalkieTalkieComponent();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Walkie")
@@ -72,6 +73,7 @@ private:
 	TObjectPtr<UObject> VoiceBackendObject;
 
 	bool bLastNotifiedTransmitting = false;
+	double LastRadioSignalServerTime = -10.0;
 
 	IATVoiceBackend* GetVoiceBackendInterface() const;
 };

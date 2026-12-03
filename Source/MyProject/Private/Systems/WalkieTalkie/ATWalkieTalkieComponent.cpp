@@ -27,6 +27,30 @@ void UATWalkieTalkieComponent::BeginPlay()
 	}
 }
 
+void UATWalkieTalkieComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (IATVoiceBackend* Backend = GetVoiceBackendInterface())
+	{
+		Backend->StopCapture();
+	}
+
+	bIsTransmitting = false;
+	bLastNotifiedTransmitting = false;
+
+	if (const APawn* OwnerPawn = Cast<APawn>(GetOwner()))
+	{
+		if (OwnerPawn->HasAuthority())
+		{
+			if (AATPlayerState* ATPS = OwnerPawn->GetPlayerState<AATPlayerState>())
+			{
+				ATPS->SetIsTalkingOnRadio(false);
+			}
+		}
+	}
+
+	Super::EndPlay(EndPlayReason);
+}
+
 void UATWalkieTalkieComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -173,11 +197,18 @@ void UATWalkieTalkieComponent::Server_SendRadioSignal_Implementation(FName Signa
 		return;
 	}
 
+	const double NowTime = ATGS->GetServerWorldTimeSeconds();
+	if ((NowTime - LastRadioSignalServerTime) < 0.5)
+	{
+		return;
+	}
+	LastRadioSignalServerTime = NowTime;
+
 	FATWalkieSignal Signal;
 	Signal.SenderRole = ATPS ? ATPS->GetPlayerRole() : EATPlayerRole::None;
 	Signal.SignalTag = SignalTag;
 	Signal.MessageText = MessageText;
-	Signal.ServerTimestamp = ATGS->GetServerWorldTimeSeconds();
+	Signal.ServerTimestamp = NowTime;
 
 	ATGS->Multicast_BroadcastRadioSignal(Signal);
 }

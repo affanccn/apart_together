@@ -179,13 +179,22 @@ void AATPlayerBase::BeginPlay() {
     }
   }
 
+  if (WalkieTalkieComponent) {
+    WalkieTalkieComponent->OnTransmittingChanged.AddDynamic(
+        this, &AATPlayerBase::HandleWalkieTransmittingChanged);
+  }
+
   OnRep_LanternEnabled();
   bLanternAudioInitialized = true;
   UpdatePartnerPresenceVisuals();
-  SetActorTickEnabled(true);
+  RefreshActorTickState();
 }
 
 void AATPlayerBase::EndPlay(const EEndPlayReason::Type EndPlayReason) {
+  if (WalkieTalkieComponent) {
+    WalkieTalkieComponent->OnTransmittingChanged.RemoveDynamic(
+        this, &AATPlayerBase::HandleWalkieTransmittingChanged);
+  }
   if (UWorld *World = GetWorld()) {
     World->GetTimerManager().ClearTimer(LedgeExhaustionTimerHandle);
   }
@@ -213,12 +222,27 @@ void AATPlayerBase::PossessedBy(AController *NewController) {
     NotebookComponent->SyncFromPlayerStateAuthority();
   }
   UpdatePartnerPresenceVisuals();
-  SetActorTickEnabled(true);
+  RefreshActorTickState();
 }
 
 void AATPlayerBase::OnRep_Controller() {
   Super::OnRep_Controller();
   UpdatePartnerPresenceVisuals();
+  RefreshActorTickState();
+}
+
+void AATPlayerBase::RefreshActorTickState() {
+  const bool bTransmitting =
+      WalkieTalkieComponent && WalkieTalkieComponent->IsTransmitting();
+  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled() ||
+                      bTransmitting);
+}
+
+void AATPlayerBase::HandleWalkieTransmittingChanged(bool bTransmitting) {
+  RefreshActorTickState();
+  if (WalkieBeaconLight) {
+    WalkieBeaconLight->SetVisibility(bTransmitting && !IsLocallyControlled());
+  }
 }
 
 void AATPlayerBase::UpdatePartnerPresenceVisuals() {
@@ -362,7 +386,7 @@ void AATPlayerBase::Server_ReleaseLedge_Implementation() {
 }
 
 void AATPlayerBase::OnRep_IsHangingOnLedge() {
-  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
+  RefreshActorTickState();
   if (!bIsHangingOnLedge && !bInSteamTrap && FirstPersonCamera) {
     FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
     FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
@@ -378,11 +402,11 @@ void AATPlayerBase::SetLanternEnabledAuthority(bool bEnable) {
   OnRep_LanternEnabled();
   bLanternAudioInitialized = true;
   UpdatePartnerPresenceVisuals();
-  SetActorTickEnabled(true);
+  RefreshActorTickState();
 }
 
 void AATPlayerBase::ToggleLantern() {
-  if (!IsLocallyControlled()) {
+  if (!IsLocallyControlled() || !HasNotebookAccess()) {
     return;
   }
 
@@ -390,6 +414,12 @@ void AATPlayerBase::ToggleLantern() {
 }
 
 void AATPlayerBase::Server_ToggleLantern_Implementation() {
+  if (!HasNotebookAccess()) {
+    UE_LOG(LogApartTogether, Warning,
+           TEXT("Server_ToggleLantern rejected for %s: role lacks lantern/notebook access."),
+           *GetNameSafe(this));
+    return;
+  }
   SetLanternEnabledAuthority(!bLanternEnabled);
 }
 
@@ -433,7 +463,7 @@ void AATPlayerBase::SetSteamTrapTensionAuthority(bool bActive,
 }
 
 void AATPlayerBase::OnRep_InSteamTrap() {
-  SetActorTickEnabled(bIsHangingOnLedge || bInSteamTrap || IsLocallyControlled());
+  RefreshActorTickState();
   if (!bInSteamTrap && !bIsHangingOnLedge && FirstPersonCamera) {
     FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
     FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);

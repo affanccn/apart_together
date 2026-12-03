@@ -97,6 +97,11 @@ public:
 
 protected:
 	void UpdatePartnerPresenceVisuals();
+	void RefreshActorTickState();
+
+	UFUNCTION()
+	void HandleWalkieTransmittingChanged(bool bTransmitting);
+
 	UFUNCTION()
 	void OnRep_IsHangingOnLedge();
 
