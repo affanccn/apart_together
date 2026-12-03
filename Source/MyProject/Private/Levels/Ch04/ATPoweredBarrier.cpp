@@ -16,7 +16,8 @@
 
 AATPoweredBarrier::AATPoweredBarrier()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
@@ -42,6 +43,11 @@ void AATPoweredBarrier::OnConstruction(const FTransform& Transform)
 void AATPoweredBarrier::BeginPlay()
 {
 	Super::BeginPlay();
+	if (BarrierMesh)
+	{
+		BarrierRestRelLoc = BarrierMesh->GetRelativeLocation();
+	}
+	bBeginPlayInitialized = true;
 	TryBindGameState();
 }
 
@@ -137,8 +143,19 @@ void AATPoweredBarrier::ApplyPowerState(EATPowerAllocation Allocation, bool bPla
 			}
 		}
 		bWasBlocking = bBlocking;
+		TargetBarrierAlpha = bBlocking ? 1.0f : 0.0f;
 		BarrierMesh->SetCollisionEnabled(bBlocking ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
-		BarrierMesh->SetVisibility(bBlocking);
+		if (!bBeginPlayInitialized || !bPlayAudio)
+		{
+			BarrierActiveAlpha = TargetBarrierAlpha;
+			BarrierMesh->SetRelativeLocation(BarrierRestRelLoc + FVector(0.0f, 0.0f, (1.0f - BarrierActiveAlpha) * -220.0f));
+			BarrierMesh->SetVisibility(bBlocking);
+		}
+		else
+		{
+			BarrierMesh->SetVisibility(true);
+			SetActorTickEnabled(true);
+		}
 	}
 
 	if (PoweredLight)
@@ -160,5 +177,28 @@ void AATPoweredBarrier::ApplyPowerState(EATPowerAllocation Allocation, bool bPla
 				0.78f,
 				bIsPowered ? 1.08f : 0.82f);
 		}
+	}
+}
+
+void AATPoweredBarrier::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!BarrierMesh || !bBeginPlayInitialized)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	BarrierActiveAlpha = FMath::FInterpConstantTo(BarrierActiveAlpha, TargetBarrierAlpha, DeltaTime, 1.0f / 0.35f);
+	BarrierMesh->SetRelativeLocation(BarrierRestRelLoc + FVector(0.0f, 0.0f, (1.0f - BarrierActiveAlpha) * -220.0f));
+	BarrierMesh->SetVisibility(BarrierActiveAlpha > 0.02f);
+
+	if (FMath::IsNearlyEqual(BarrierActiveAlpha, TargetBarrierAlpha, KINDA_SMALL_NUMBER))
+	{
+		BarrierActiveAlpha = TargetBarrierAlpha;
+		BarrierMesh->SetRelativeLocation(BarrierRestRelLoc + FVector(0.0f, 0.0f, (1.0f - BarrierActiveAlpha) * -220.0f));
+		BarrierMesh->SetVisibility(bWasBlocking);
+		SetActorTickEnabled(false);
 	}
 }

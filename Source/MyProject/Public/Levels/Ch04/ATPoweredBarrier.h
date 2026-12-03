@@ -27,6 +27,7 @@ public:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void Tick(float DeltaTime) override;
 
 protected:
 	UFUNCTION()
@@ -37,6 +38,10 @@ protected:
 
 	bool bBoundToGameState = false;
 	bool bWasBlocking = false;
+	bool bBeginPlayInitialized = false;
+	float BarrierActiveAlpha = 1.0f;
+	float TargetBarrierAlpha = 1.0f;
+	FVector BarrierRestRelLoc = FVector::ZeroVector;
 	FTimerHandle BindRetryTimerHandle;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "ApartTogether|Components")

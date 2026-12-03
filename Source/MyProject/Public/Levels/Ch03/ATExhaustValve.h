@@ -24,6 +24,7 @@ public:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	virtual bool CanInteract_Implementation(APawn* InstigatorPawn) const override;
@@ -59,4 +60,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ApartTogether|Audio")
 	TObjectPtr<USoundBase> WrongValveSound;
+
+private:
+	bool bBeginPlayInitialized = false;
+	float CurrentWheelYaw = 0.0f;
+	float TargetWheelYaw = 0.0f;
 };

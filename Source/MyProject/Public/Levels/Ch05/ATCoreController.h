@@ -98,4 +98,5 @@ protected:
 
 private:
 	bool bSecretBayUnlocked = false;
+	TArray<FVector> CachedDoorInitialLocations;
 };

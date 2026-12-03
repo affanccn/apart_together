@@ -13,6 +13,8 @@
 
 AATExhaustValve::AATExhaustValve()
 {
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	RequiredRole = EATPlayerRole::Kael;
 
 	WheelMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WheelMesh"));
@@ -30,6 +32,9 @@ void AATExhaustValve::OnConstruction(const FTransform& Transform)
 void AATExhaustValve::BeginPlay()
 {
 	Super::BeginPlay();
+	bBeginPlayInitialized = true;
+	CurrentWheelYaw = TurnCount * 90.0f;
+	TargetWheelYaw = CurrentWheelYaw;
 	RefreshValveVisual(false);
 }
 
@@ -128,13 +133,42 @@ void AATExhaustValve::OnRep_TurnCount()
 
 void AATExhaustValve::RefreshValveVisual(bool bPlaySound)
 {
+	TargetWheelYaw = TurnCount * 90.0f;
 	if (WheelMesh)
 	{
-		WheelMesh->SetRelativeRotation(FRotator(0.0f, TurnCount * 90.0f, 0.0f));
+		if (!bBeginPlayInitialized || !bPlaySound)
+		{
+			CurrentWheelYaw = TargetWheelYaw;
+			WheelMesh->SetRelativeRotation(FRotator(0.0f, CurrentWheelYaw, 0.0f));
+		}
+		else
+		{
+			SetActorTickEnabled(true);
+		}
 	}
 
 	if (bPlaySound && ValveTurnSound)
 	{
 		UATAudioSubsystem::PlayWorldSFX(this, ValveTurnSound, GetActorLocation());
+	}
+}
+
+void AATExhaustValve::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!WheelMesh)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	CurrentWheelYaw = FMath::FInterpTo(CurrentWheelYaw, TargetWheelYaw, DeltaTime, 10.0f);
+	WheelMesh->SetRelativeRotation(FRotator(0.0f, CurrentWheelYaw, 0.0f));
+	if (FMath::IsNearlyEqual(CurrentWheelYaw, TargetWheelYaw, 0.1f))
+	{
+		CurrentWheelYaw = TargetWheelYaw;
+		WheelMesh->SetRelativeRotation(FRotator(0.0f, CurrentWheelYaw, 0.0f));
+		SetActorTickEnabled(false);
 	}
 }

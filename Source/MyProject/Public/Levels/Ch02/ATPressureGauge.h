@@ -24,6 +24,7 @@ public:
 
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ApartTogether|GearHall")
@@ -65,4 +66,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ApartTogether|GearHall")
 	TArray<EATLockDirection> RequiredLockDirections;
+
+private:
+	bool bBeginPlayInitialized = false;
+	float CurrentNeedleRoll = -60.0f;
+	float TargetNeedleRoll = -60.0f;
 };

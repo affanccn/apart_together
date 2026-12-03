@@ -105,6 +105,7 @@ public:
 	bool IsGameplayInputBlockedByOverlay() const;
 	bool IsHostAuthorizedController() const { return HasAuthority() && IsLocalController(); }
 	void PlayUISound(const TCHAR* AssetPath, float Volume = 0.50f, float Pitch = 1.0f);
+	void PlayRumble(float Intensity, float Duration = 0.12f);
 	void RefreshChapterAmbientAudio();
 
 	UPROPERTY(BlueprintAssignable, Category = "ApartTogether|UI")

@@ -300,6 +300,9 @@ void AATPlayerBase::Landed(const FHitResult &Hit) {
       const float Vol = FMath::Lerp(0.20f, 0.38f, LastLandingStrength);
       UATAudioSubsystem::PlayFootstep3D(this, SurfaceType, FootLoc, Vol, Pitch);
       Server_NotifyFootstep(FootLoc, SurfaceType, Pitch);
+      if (AATPlayerController *ATPC = Cast<AATPlayerController>(GetController())) {
+        ATPC->PlayRumble(FMath::Lerp(0.15f, 0.45f, LastLandingStrength), 0.14f);
+      }
     }
   }
 }
@@ -649,6 +652,9 @@ void AATPlayerBase::Tick(float DeltaTime) {
       UGameplayStatics::PlaySound2D(
           this, LedgeStrainSound,
           FMath::Lerp(0.45f, 1.0f, Fatigue) * AATPlayerController::GetGlobalSFXVolume());
+      if (AATPlayerController *ATPC = Cast<AATPlayerController>(GetController())) {
+        ATPC->PlayRumble(FMath::Lerp(0.12f, 0.35f, Fatigue), 0.10f);
+      }
     }
   } else if (bInSteamTrap && IsLocallyControlled() && FirstPersonCamera) {
     const UWorld *World = GetWorld();

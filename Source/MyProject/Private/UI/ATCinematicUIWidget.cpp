@@ -11,7 +11,10 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Sound/SlateSound.h"
+#include "Sound/SoundBase.h"
 #include "Styling/CoreStyle.h"
+#include "Systems/Audio/ATAudioSubsystem.h"
 #include "Systems/Notebook/ATNotebookComponent.h"
 #include "TimerManager.h"
 #include "Widgets/Images/SImage.h"
@@ -326,8 +329,9 @@ TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 			.WidthOverride(4.0f)
 			.HeightOverride(4.0f)
 			[
-				SNew(SImage)
+				SAssignNew(ReticleDotImage, SImage)
 				.Image(&ReticleDotBrush)
+				.RenderTransformPivot(FVector2D(0.5f, 0.5f))
 			]
 		]
 		+ SOverlay::Slot()
@@ -1716,6 +1720,17 @@ void UATCinematicUIWidget::NativeConstruct()
 	RefreshSettingsDisplay();
 	RefreshSubtitleStyle();
 
+	if (!bHoverAudioInitialized && !HasAnyFlags(RF_ClassDefaultObject))
+	{
+		if (USoundBase* HoverCue = UATAudioSubsystem::GetOrLoadSoundCached(this, TEXT("/Game/Free_Sounds_Pack/cue/Interface_1-1_Cue.Interface_1-1_Cue")))
+		{
+			bHoverAudioInitialized = true;
+			FSlateSound HoverSlateSound;
+			HoverSlateSound.SetResourceObject(HoverCue);
+			BrassOutlineButtonStyle.SetHoveredSound(HoverSlateSound);
+		}
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		if (UATGameInstance* GI = Cast<UATGameInstance>(World->GetGameInstance()))
@@ -1785,6 +1800,7 @@ void UATCinematicUIWidget::ReleaseSlateResources(bool bReleaseChildren)
 	IntroBannerContainer.Reset();
 	IntroChapterEyebrowText.Reset();
 	IntroChapterTitleText.Reset();
+	ReticleDotImage.Reset();
 	InteractPromptContainer.Reset();
 	InteractPromptText.Reset();
 	TensionContainer.Reset();
@@ -2038,7 +2054,7 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		}
 	}
 
-	// 2. Smooth Contextual Interaction Prompt Fade
+	// 2. Smooth Contextual Interaction Prompt Fade & Diegetic Reticle Focus Feedback
 	if (InteractPromptContainer.IsValid())
 	{
 		const float TargetPromptAlpha = CurrentPromptText.IsEmpty() ? 0.0f : 1.0f;
@@ -2052,6 +2068,31 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 		{
 			InteractPromptContainer->SetVisibility(EVisibility::Collapsed);
 		}
+
+		if (ReticleDotImage.IsValid())
+		{
+			const FLinearColor TargetReticleColor = FMath::Lerp(FLinearColor(0.95f, 0.93f, 0.88f, 0.72f), ATCinematicPalette::KaelAccent, InteractPromptAlpha);
+			ReticleDotImage->SetColorAndOpacity(TargetReticleColor);
+			ReticleDotImage->SetRenderTransform(FSlateRenderTransform(1.0f + 0.50f * InteractPromptAlpha));
+		}
+	}
+
+	// 2b. Smooth 0.18s Overlay Fade-In (Pause / Settings / Notebook)
+	const bool bAnyPanelOverlay = bPauseMenuVisible || bSettingsPanelVisible || bNotebookOpen;
+	ModalOverlayFadeAlpha = bAnyPanelOverlay
+		? FMath::Min(1.0f, ModalOverlayFadeAlpha + InDeltaTime * 5.6f)
+		: 0.0f;
+	if (bPauseMenuVisible && PauseMenuOverlayRoot.IsValid())
+	{
+		PauseMenuOverlayRoot->SetRenderOpacity(ModalOverlayFadeAlpha);
+	}
+	if (bSettingsPanelVisible && SettingsOverlayRoot.IsValid())
+	{
+		SettingsOverlayRoot->SetRenderOpacity(ModalOverlayFadeAlpha);
+	}
+	if (bNotebookOpen && NotebookOverlayRoot.IsValid())
+	{
+		NotebookOverlayRoot->SetRenderOpacity(ModalOverlayFadeAlpha);
 	}
 
 	// 3. Smooth Subtitle Fade + Queue Drain

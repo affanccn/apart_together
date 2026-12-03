@@ -905,6 +905,17 @@ void AATPlayerController::PlayUISound(const TCHAR* AssetPath, float Volume, floa
 	UATAudioSubsystem::PlayUISFX(this, AssetPath, Volume, Pitch);
 }
 
+void AATPlayerController::PlayRumble(float Intensity, float Duration)
+{
+	if (!IsLocalController() || GlobalReduceMotion || Intensity <= KINDA_SMALL_NUMBER || Duration <= KINDA_SMALL_NUMBER)
+	{
+		return;
+	}
+
+	const float ClampedIntensity = FMath::Clamp(Intensity, 0.0f, 1.0f);
+	PlayDynamicForceFeedback(ClampedIntensity, Duration, true, true, true, true);
+}
+
 void AATPlayerController::StartChapterAmbientAudio()
 {
 	if (!IsLocalController())

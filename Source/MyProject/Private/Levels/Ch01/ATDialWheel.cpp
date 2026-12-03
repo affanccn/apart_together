@@ -12,6 +12,8 @@
 
 AATDialWheel::AATDialWheel()
 {
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	RequiredRole = EATPlayerRole::Kael;
 	CycleOrder = {
 		EATSymbolId::Gear,
@@ -30,6 +32,9 @@ void AATDialWheel::OnConstruction(const FTransform& Transform)
 void AATDialWheel::BeginPlay()
 {
 	Super::BeginPlay();
+	bBeginPlayInitialized = true;
+	CurrentRollDeg = CurrentSymbolIndex * 90.0f;
+	TargetRollDeg = CurrentRollDeg;
 	RefreshVisualState(false);
 }
 
@@ -126,21 +131,81 @@ void AATDialWheel::OnRep_CurrentSymbolIndex()
 
 void AATDialWheel::RefreshVisualState(bool bPlayTurnSound)
 {
+	TargetRollDeg = CurrentSymbolIndex * 90.0f;
+
 	if (MeshComponent)
 	{
 		if (DialMaterials.IsValidIndex(CurrentSymbolIndex) && DialMaterials[CurrentSymbolIndex])
 		{
 			MeshComponent->SetRelativeRotation(FRotator::ZeroRotator);
 			MeshComponent->SetMaterial(0, DialMaterials[CurrentSymbolIndex]);
+			if (bBeginPlayInitialized && bPlayTurnSound)
+			{
+				DetentPulseAlpha = 1.0f;
+				SetActorTickEnabled(true);
+			}
+		}
+		else if (!bBeginPlayInitialized || !bPlayTurnSound)
+		{
+			CurrentRollDeg = TargetRollDeg;
+			MeshComponent->SetRelativeRotation(FRotator(0.f, 0.f, CurrentRollDeg));
 		}
 		else
 		{
-			MeshComponent->SetRelativeRotation(FRotator(0.f, 0.f, CurrentSymbolIndex * 90.0f));
+			SetActorTickEnabled(true);
 		}
 	}
 
 	if (bPlayTurnSound && TurnSound)
 	{
 		UATAudioSubsystem::PlayWorldSFX(this, TurnSound, GetActorLocation());
+	}
+}
+
+void AATDialWheel::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!MeshComponent)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	bool bKeepTicking = false;
+
+	if (DialMaterials.IsValidIndex(CurrentSymbolIndex) && DialMaterials[CurrentSymbolIndex])
+	{
+		DetentPulseAlpha = FMath::FInterpTo(DetentPulseAlpha, 0.0f, DeltaTime, 14.0f);
+		const float PulseScale = 1.0f + 0.05f * DetentPulseAlpha;
+		MeshComponent->SetRelativeScale3D(FVector(PulseScale));
+		if (DetentPulseAlpha > 0.01f)
+		{
+			bKeepTicking = true;
+		}
+		else
+		{
+			DetentPulseAlpha = 0.0f;
+			MeshComponent->SetRelativeScale3D(FVector(1.0f));
+		}
+	}
+	else
+	{
+		CurrentRollDeg = FMath::FInterpTo(CurrentRollDeg, TargetRollDeg, DeltaTime, 12.0f);
+		MeshComponent->SetRelativeRotation(FRotator(0.f, 0.f, CurrentRollDeg));
+		if (!FMath::IsNearlyEqual(CurrentRollDeg, TargetRollDeg, 0.1f))
+		{
+			bKeepTicking = true;
+		}
+		else
+		{
+			CurrentRollDeg = TargetRollDeg;
+			MeshComponent->SetRelativeRotation(FRotator(0.f, 0.f, CurrentRollDeg));
+		}
+	}
+
+	if (!bKeepTicking)
+	{
+		SetActorTickEnabled(false);
 	}
 }

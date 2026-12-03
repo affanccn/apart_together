@@ -13,6 +13,8 @@
 
 AATSteamValve::AATSteamValve()
 {
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	RequiredRole = EATPlayerRole::Kael;
 	SpeedStepsDegPerSec = { 90.0f, 55.0f, 22.0f, 0.0f };
 
@@ -31,7 +33,10 @@ void AATSteamValve::OnConstruction(const FTransform& Transform)
 void AATSteamValve::BeginPlay()
 {
 	Super::BeginPlay();
+	bBeginPlayInitialized = true;
 	InitialStepIndex = CurrentStepIndex;
+	CurrentWheelYaw = CurrentStepIndex * 75.0f;
+	TargetWheelYaw = CurrentWheelYaw;
 	RefreshValveVisual(false);
 
 	if (HasAuthority())
@@ -176,13 +181,42 @@ void AATSteamValve::OnRep_CurrentStepIndex()
 
 void AATSteamValve::RefreshValveVisual(bool bPlaySound)
 {
+	TargetWheelYaw = CurrentStepIndex * 75.0f;
 	if (WheelMesh)
 	{
-		WheelMesh->SetRelativeRotation(FRotator(0.f, CurrentStepIndex * 75.0f, 0.f));
+		if (!bBeginPlayInitialized || !bPlaySound)
+		{
+			CurrentWheelYaw = TargetWheelYaw;
+			WheelMesh->SetRelativeRotation(FRotator(0.f, CurrentWheelYaw, 0.f));
+		}
+		else
+		{
+			SetActorTickEnabled(true);
+		}
 	}
 
 	if (bPlaySound && ValveTurnSound)
 	{
 		UATAudioSubsystem::PlayWorldSFX(this, ValveTurnSound, GetActorLocation());
+	}
+}
+
+void AATSteamValve::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!WheelMesh)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	CurrentWheelYaw = FMath::FInterpTo(CurrentWheelYaw, TargetWheelYaw, DeltaTime, 10.0f);
+	WheelMesh->SetRelativeRotation(FRotator(0.f, CurrentWheelYaw, 0.f));
+	if (FMath::IsNearlyEqual(CurrentWheelYaw, TargetWheelYaw, 0.1f))
+	{
+		CurrentWheelYaw = TargetWheelYaw;
+		WheelMesh->SetRelativeRotation(FRotator(0.f, CurrentWheelYaw, 0.f));
+		SetActorTickEnabled(false);
 	}
 }

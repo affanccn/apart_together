@@ -259,6 +259,7 @@ private:
 	TSharedPtr<SBorder> IntroBannerContainer;
 	TSharedPtr<STextBlock> IntroChapterEyebrowText;
 	TSharedPtr<STextBlock> IntroChapterTitleText;
+	TSharedPtr<SImage> ReticleDotImage;
 
 	TSharedPtr<SBorder> InteractPromptContainer;
 	TSharedPtr<STextBlock> InteractPromptText;
@@ -382,4 +383,6 @@ private:
 	bool bSettingsPanelVisible = false;
 	bool bSettingsOpenedFromMainMenu = false;
 	float MainMenuKenBurnsTime = 0.0f;
+	float ModalOverlayFadeAlpha = 0.0f;
+	bool bHoverAudioInitialized = false;
 };

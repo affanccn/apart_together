@@ -63,6 +63,11 @@ void AATCoreController::OnConstruction(const FTransform& Transform)
 void AATCoreController::BeginPlay()
 {
 	Super::BeginPlay();
+	CachedDoorInitialLocations.Reset();
+	for (const AActor* DoorActor : DoorsToOpenOnBalance)
+	{
+		CachedDoorInitialLocations.Add(DoorActor ? DoorActor->GetActorLocation() : FVector::ZeroVector);
+	}
 	TryBindGameState();
 }
 
@@ -211,12 +216,26 @@ void AATCoreController::ApplyStageVisuals(EATChapter5Stage Stage)
 	}
 
 	const bool bDoorsOpen = (Stage == EATChapter5Stage::BalanceAchieved || Stage == EATChapter5Stage::ReunionFinale);
-	for (AActor* DoorActor : DoorsToOpenOnBalance)
+	for (int32 i = 0; i < DoorsToOpenOnBalance.Num(); ++i)
 	{
-		if (DoorActor)
+		AActor* DoorActor = DoorsToOpenOnBalance[i];
+		if (!DoorActor)
 		{
-			DoorActor->SetActorEnableCollision(!bDoorsOpen);
-			DoorActor->SetActorHiddenInGame(bDoorsOpen);
+			continue;
+		}
+		if (!bDoorsOpen)
+		{
+			DoorActor->SetActorEnableCollision(true);
+			DoorActor->SetActorHiddenInGame(false);
+			if (CachedDoorInitialLocations.IsValidIndex(i))
+			{
+				DoorActor->SetActorLocation(CachedDoorInitialLocations[i]);
+			}
+		}
+		else if (GlassRiseStartServerTime < 0.0)
+		{
+			DoorActor->SetActorEnableCollision(false);
+			DoorActor->SetActorHiddenInGame(true);
 		}
 	}
 }
@@ -279,6 +298,26 @@ void AATCoreController::Tick(float DeltaTime)
 		FVector Loc = CentralGlassCeiling->GetRelativeLocation();
 		Loc.Z = FMath::Lerp(StartGlassZ, EndGlassZ, SmoothAlpha);
 		CentralGlassCeiling->SetRelativeLocation(Loc);
+
+		for (int32 i = 0; i < DoorsToOpenOnBalance.Num(); ++i)
+		{
+			AActor* DoorActor = DoorsToOpenOnBalance[i];
+			if (DoorActor && CachedDoorInitialLocations.IsValidIndex(i))
+			{
+				FVector DoorLoc = CachedDoorInitialLocations[i];
+				DoorLoc.Z += SmoothAlpha * 360.0f;
+				DoorActor->SetActorLocation(DoorLoc);
+				if (RawAlpha >= 0.45)
+				{
+					DoorActor->SetActorEnableCollision(false);
+				}
+				if (RawAlpha >= 1.0)
+				{
+					DoorActor->SetActorHiddenInGame(true);
+				}
+			}
+		}
+
 		if (RawAlpha < 1.0)
 		{
 			bStillAnimating = true;

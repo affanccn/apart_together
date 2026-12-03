@@ -109,6 +109,10 @@ void UATInteractionComponent::TryInteract()
 		if (AATPlayerBase* ATPlayer = Cast<AATPlayerBase>(OwnerPawn))
 		{
 			ATPlayer->TriggerLocalInteractKick();
+			if (AATPlayerController* ATPC = Cast<AATPlayerController>(ATPlayer->GetController()))
+			{
+				ATPC->PlayRumble(0.22f, 0.10f);
+			}
 		}
 		Server_RequestInteract(TargetActor, LastFocusedHitLocation);
 	}

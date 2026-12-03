@@ -8,7 +8,8 @@
 
 AATPressureGauge::AATPressureGauge()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
 	bReplicates = true;
 
 	SceneRoot = CreateDefaultSubobject<USceneComponent>(TEXT("SceneRoot"));
@@ -45,6 +46,9 @@ void AATPressureGauge::OnConstruction(const FTransform& Transform)
 void AATPressureGauge::BeginPlay()
 {
 	Super::BeginPlay();
+	bBeginPlayInitialized = true;
+	CurrentNeedleRoll = -60.0f + FMath::Clamp(CurrentPressureLevel, 0, 3) * 40.0f;
+	TargetNeedleRoll = CurrentNeedleRoll;
 	RefreshGaugeDisplay();
 }
 
@@ -103,10 +107,18 @@ FString AATPressureGauge::LockDirToAscii(EATLockDirection Dir)
 
 void AATPressureGauge::RefreshGaugeDisplay()
 {
+	TargetNeedleRoll = -60.0f + FMath::Clamp(CurrentPressureLevel, 0, 3) * 40.0f;
 	if (NeedleMesh)
 	{
-		const float NeedleRoll = -60.0f + FMath::Clamp(CurrentPressureLevel, 0, 3) * 40.0f;
-		NeedleMesh->SetRelativeRotation(FRotator(0.f, 0.f, NeedleRoll));
+		if (!bBeginPlayInitialized)
+		{
+			CurrentNeedleRoll = TargetNeedleRoll;
+			NeedleMesh->SetRelativeRotation(FRotator(0.f, 0.f, CurrentNeedleRoll));
+		}
+		else
+		{
+			SetActorTickEnabled(true);
+		}
 	}
 
 	if (ReadoutText)
@@ -133,5 +145,25 @@ void AATPressureGauge::RefreshGaugeDisplay()
 			*CurrentLocksStr);
 
 		ReadoutText->SetText(FText::FromString(Display));
+	}
+}
+
+void AATPressureGauge::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (!NeedleMesh)
+	{
+		SetActorTickEnabled(false);
+		return;
+	}
+
+	CurrentNeedleRoll = FMath::FInterpTo(CurrentNeedleRoll, TargetNeedleRoll, DeltaTime, 8.0f);
+	NeedleMesh->SetRelativeRotation(FRotator(0.f, 0.f, CurrentNeedleRoll));
+	if (FMath::IsNearlyEqual(CurrentNeedleRoll, TargetNeedleRoll, 0.1f))
+	{
+		CurrentNeedleRoll = TargetNeedleRoll;
+		NeedleMesh->SetRelativeRotation(FRotator(0.f, 0.f, CurrentNeedleRoll));
+		SetActorTickEnabled(false);
 	}
 }
