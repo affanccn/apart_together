@@ -77,35 +77,25 @@ void UATCinematicUIWidget::InitBrushesAndStyles()
 	DimScrimBrush = FSlateColorBrush(FLinearColor(0.0f, 0.0f, 0.0f, 0.68f));
 	PageSpineBrush = FSlateColorBrush(FLinearColor(0.24f, 0.17f, 0.10f, 0.55f));
 
-	EirenPortraitTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Textures/T_Portrait_Eiren.T_Portrait_Eiren"));
-	KaelPortraitTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Textures/T_Portrait_Kael.T_Portrait_Kael"));
-
-	CineCh01Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch01_Ascent.T_Cine_Ch01_Ascent"));
-	CineCh02Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch02_Descent.T_Cine_Ch02_Descent"));
-	CineCh03Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch03_Truth.T_Cine_Ch03_Truth"));
-	CineCh04Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch04_Core.T_Cine_Ch04_Core"));
-	CineCh05Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch05_Reunion.T_Cine_Ch05_Reunion"));
-
-	auto SetupTexBrush = [](FSlateBrush& Brush, UTexture2D* Tex, float Width, float Height)
+	auto SetupTexBrush = [](FSlateBrush& Brush, float Width, float Height)
 	{
 		Brush = FSlateBrush();
 		Brush.DrawAs = ESlateBrushDrawType::Image;
 		Brush.ImageType = ESlateBrushImageType::FullColor;
 		Brush.Tiling = ESlateBrushTileType::NoTile;
 		Brush.SetImageSize(FVector2f(Width, Height));
-		Brush.SetResourceObject(Tex);
 	};
 
-	SetupTexBrush(EirenPortraitBrush, EirenPortraitTex, 56.0f, 56.0f);
-	SetupTexBrush(KaelPortraitBrush, KaelPortraitTex, 56.0f, 56.0f);
+	SetupTexBrush(EirenPortraitBrush, 56.0f, 56.0f);
+	SetupTexBrush(KaelPortraitBrush, 56.0f, 56.0f);
 	ActiveRolePortraitBrush = EirenPortraitBrush;
 	ActiveSpeakerPortraitBrush = EirenPortraitBrush;
 
-	SetupTexBrush(CineCh01Brush, CineCh01Tex, 1280.0f, 720.0f);
-	SetupTexBrush(CineCh02Brush, CineCh02Tex, 1280.0f, 720.0f);
-	SetupTexBrush(CineCh03Brush, CineCh03Tex, 1280.0f, 720.0f);
-	SetupTexBrush(CineCh04Brush, CineCh04Tex, 1280.0f, 720.0f);
-	SetupTexBrush(CineCh05Brush, CineCh05Tex, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh01Brush, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh02Brush, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh03Brush, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh04Brush, 1280.0f, 720.0f);
+	SetupTexBrush(CineCh05Brush, 1280.0f, 720.0f);
 	ActiveCineBrush = CineCh01Brush;
 
 	BrassOutlineButtonStyle = FButtonStyle()
@@ -130,8 +120,38 @@ void UATCinematicUIWidget::InitBrushesAndStyles()
 		.SetPressedPadding(FMargin(12.0f, 8.0f));
 }
 
+void UATCinematicUIWidget::LoadUITexturesIfNeeded()
+{
+	if (bTexturesLoaded || HasAnyFlags(RF_ClassDefaultObject))
+	{
+		return;
+	}
+	bTexturesLoaded = true;
+
+	EirenPortraitTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Textures/T_Portrait_Eiren.T_Portrait_Eiren"));
+	KaelPortraitTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Textures/T_Portrait_Kael.T_Portrait_Kael"));
+	CineCh01Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch01_Ascent.T_Cine_Ch01_Ascent"));
+	CineCh02Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch02_Descent.T_Cine_Ch02_Descent"));
+	CineCh03Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch03_Truth.T_Cine_Ch03_Truth"));
+	CineCh04Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch04_Core.T_Cine_Ch04_Core"));
+	CineCh05Tex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/ApartTogether/UI/Cinematics/T_Cine_Ch05_Reunion.T_Cine_Ch05_Reunion"));
+
+	EirenPortraitBrush.SetResourceObject(EirenPortraitTex);
+	KaelPortraitBrush.SetResourceObject(KaelPortraitTex);
+	CineCh01Brush.SetResourceObject(CineCh01Tex);
+	CineCh02Brush.SetResourceObject(CineCh02Tex);
+	CineCh03Brush.SetResourceObject(CineCh03Tex);
+	CineCh04Brush.SetResourceObject(CineCh04Tex);
+	CineCh05Brush.SetResourceObject(CineCh05Tex);
+
+	ActiveRolePortraitBrush = (CurrentRole == EATPlayerRole::Kael) ? KaelPortraitBrush : EirenPortraitBrush;
+	ActiveSpeakerPortraitBrush = ActiveRolePortraitBrush;
+	ActiveCineBrush = CineCh01Brush;
+}
+
 TSharedRef<SWidget> UATCinematicUIWidget::RebuildWidget()
 {
+	LoadUITexturesIfNeeded();
 	return SNew(SOverlay)
 
 		// ============================================================
@@ -1455,6 +1475,7 @@ void UATCinematicUIWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	LoadUITexturesIfNeeded();
 	DetectCurrentChapterIntro();
 	TryBindGameState();
 	RefreshRoleMedallion();
@@ -1782,24 +1803,33 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 				RefreshRoleMedallion();
 			}
 
-			// 5. Tension Bar (Ledge Hang / Steam Trap)
+			// 5. Tension Bar (Ledge Hang / Steam Trap) — update label FText only on state switch
 			if (TensionContainer.IsValid() && TensionLabelText.IsValid() && TensionFillBox.IsValid())
 			{
 				if (ATPlayer->IsHangingOnLedge())
 				{
 					const float Ratio = FMath::Clamp(ATPlayer->GetLedgeRemainingRatio(), 0.0f, 1.0f);
-					TensionContainer->SetVisibility(EVisibility::HitTestInvisible);
-					TensionLabelText->SetText(FText::FromString(TEXT("TUTUNMA G\u00dcC\u00dc   \u00b7   [SPACE / E: BIRAK]")));
+					if (LastTensionDisplayMode != 1)
+					{
+						LastTensionDisplayMode = 1;
+						TensionContainer->SetVisibility(EVisibility::HitTestInvisible);
+						TensionLabelText->SetText(FText::FromString(TEXT("TUTUNMA G\u00dcC\u00dc   \u00b7   [SPACE / E: BIRAK]")));
+					}
 					TensionFillBox->SetWidthOverride(278.0f * Ratio);
 				}
 				else if (ATPlayer->IsInSteamTrap())
 				{
-					TensionContainer->SetVisibility(EVisibility::HitTestInvisible);
-					TensionLabelText->SetText(FText::FromString(TEXT("BUHAR TUZA\u011eI AKT\u0130F   \u00b7   TAHL\u0130YE VANASINI BULUN")));
-					TensionFillBox->SetWidthOverride(278.0f);
+					if (LastTensionDisplayMode != 2)
+					{
+						LastTensionDisplayMode = 2;
+						TensionContainer->SetVisibility(EVisibility::HitTestInvisible);
+						TensionLabelText->SetText(FText::FromString(TEXT("BUHAR TUZA\u011eI AKT\u0130F   \u00b7   TAHL\u0130YE VANASINI BULUN")));
+						TensionFillBox->SetWidthOverride(278.0f);
+					}
 				}
-				else
+				else if (LastTensionDisplayMode != 0)
 				{
+					LastTensionDisplayMode = 0;
 					TensionContainer->SetVisibility(EVisibility::Collapsed);
 				}
 			}
@@ -1809,7 +1839,6 @@ void UATCinematicUIWidget::NativeTick(const FGeometry& MyGeometry, float InDelta
 	// 6. Chapter End Animated Film Interlude, Ken Burns & Progress
 	if ((bChapterEndVisible || bBadEndingVisible || bCreditsVisible) && CinematicOverlayRoot.IsValid())
 	{
-		PurgeLegacyPrototypeWidgets();
 		CinematicCurtainAlpha = FMath::Min(1.0f, CinematicCurtainAlpha + InDeltaTime * 2.4f);
 		CinematicOverlayRoot->SetRenderOpacity(CinematicCurtainAlpha);
 

@@ -31,7 +31,6 @@ namespace ATProceduralAnimNames
 	static const FName RightUpLeg(TEXT("RightUpLeg"));
 	static const FName RightLeg(TEXT("RightLeg"));
 	static const FName RightFoot(TEXT("RightFoot"));
-	static const FName RightToeBase(TEXT("RightToeBase"));
 }
 
 UATCharacterAnimInstance::UATCharacterAnimInstance()
@@ -77,6 +76,14 @@ void UATCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	bIsFalling = CMC ? CMC->IsFalling() : false;
 	SmoothedAirAlpha = FMath::FInterpTo(SmoothedAirAlpha, bIsFalling ? 1.0f : 0.0f, ClampedDt, 12.0f);
 
+	const float RawLandAlpha = OwnerPlayer->GetLandingImpactAlpha();
+	SmoothedLandingAlpha = FMath::FInterpTo(SmoothedLandingAlpha, RawLandAlpha, ClampedDt, 18.0f);
+	LandingAlpha = SmoothedLandingAlpha;
+
+	bInSteamTrap = OwnerPlayer->IsInSteamTrap();
+	SmoothedSteamTrapAlpha = FMath::FInterpTo(SmoothedSteamTrapAlpha, bInSteamTrap ? 1.0f : 0.0f, ClampedDt, 8.0f);
+	SteamTrapAlpha = SmoothedSteamTrapAlpha;
+
 	const UATWalkieTalkieComponent* WalkieComp = OwnerPlayer->GetWalkieTalkieComponent();
 	bIsTransmittingWalkie = WalkieComp ? WalkieComp->IsTransmitting() : false;
 	SmoothedWalkieAlpha = FMath::FInterpTo(SmoothedWalkieAlpha, bIsTransmittingWalkie ? 1.0f : 0.0f, ClampedDt, 10.0f);
@@ -118,6 +125,8 @@ void UATCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	Proxy.SpeedAlpha = SpeedAlpha;
 	Proxy.ForwardSign = SmoothedForwardSign;
 	Proxy.AirAlpha = SmoothedAirAlpha;
+	Proxy.LandingAlpha = SmoothedLandingAlpha;
+	Proxy.SteamTrapAlpha = SmoothedSteamTrapAlpha;
 	Proxy.WalkieAlpha = SmoothedWalkieAlpha;
 	Proxy.LedgeAlpha = SmoothedLedgeAlpha;
 	Proxy.AimPitchDeg = AimPitchDeg;
@@ -130,6 +139,123 @@ void UATCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 void FATCharacterAnimInstanceProxy::PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds)
 {
 	FAnimInstanceProxy::PreUpdate(InAnimInstance, DeltaSeconds);
+}
+
+static FVector ComputeBoneCSLocationFast(const FCompactPose& Pose, FCompactPoseBoneIndex Idx)
+{
+	if (!Idx.IsValid())
+	{
+		return FVector::ZeroVector;
+	}
+
+	FCompactPoseBoneIndex Chain[32];
+	int32 Depth = 0;
+	for (FCompactPoseBoneIndex Cur = Idx; Cur.IsValid() && Depth < 32; Cur = Pose.GetParentBoneIndex(Cur))
+	{
+		Chain[Depth++] = Cur;
+	}
+
+	FTransform Acc = FTransform::Identity;
+	for (int32 i = Depth - 1; i >= 0; --i)
+	{
+		Acc = Pose[Chain[i]] * Acc;
+	}
+	return Acc.GetLocation();
+}
+
+static FTransform ComputeBoneCSTransformFast(const FCompactPose& Pose, FCompactPoseBoneIndex Idx)
+{
+	if (!Idx.IsValid())
+	{
+		return FTransform::Identity;
+	}
+
+	FCompactPoseBoneIndex Chain[32];
+	int32 Depth = 0;
+	for (FCompactPoseBoneIndex Cur = Idx; Cur.IsValid() && Depth < 32; Cur = Pose.GetParentBoneIndex(Cur))
+	{
+		Chain[Depth++] = Cur;
+	}
+
+	FTransform Acc = FTransform::Identity;
+	for (int32 i = Depth - 1; i >= 0; --i)
+	{
+		Acc = Pose[Chain[i]] * Acc;
+	}
+	return Acc;
+}
+
+void FATCharacterAnimInstanceProxy::EnsureBoneCache(const FPoseContext& Output)
+{
+	const FBoneContainer& BoneContainer = Output.Pose.GetBoneContainer();
+	const uint16 Serial = BoneContainer.GetSerialNumber();
+	if (CachedBoneSerial == Serial && Serial != 0)
+	{
+		return;
+	}
+
+	CachedBoneSerial = Serial;
+	auto FindBone = [&BoneContainer](const FName& BoneName) -> FCompactPoseBoneIndex
+	{
+		const int32 MeshIdx = BoneContainer.GetPoseBoneIndexForBoneName(BoneName);
+		return (MeshIdx != INDEX_NONE)
+			? BoneContainer.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIdx))
+			: FCompactPoseBoneIndex(INDEX_NONE);
+	};
+
+	HipsIdx = FindBone(ATProceduralAnimNames::Hips);
+	SpineIdx = FindBone(ATProceduralAnimNames::Spine);
+	Spine1Idx = FindBone(ATProceduralAnimNames::Spine1);
+	Spine2Idx = FindBone(ATProceduralAnimNames::Spine2);
+	NeckIdx = FindBone(ATProceduralAnimNames::Neck);
+	HeadIdx = FindBone(ATProceduralAnimNames::Head);
+	LeftShoulderIdx = FindBone(ATProceduralAnimNames::LeftShoulder);
+	LeftArmIdx = FindBone(ATProceduralAnimNames::LeftArm);
+	LeftForeArmIdx = FindBone(ATProceduralAnimNames::LeftForeArm);
+	LeftHandIdx = FindBone(ATProceduralAnimNames::LeftHand);
+	RightShoulderIdx = FindBone(ATProceduralAnimNames::RightShoulder);
+	RightArmIdx = FindBone(ATProceduralAnimNames::RightArm);
+	RightForeArmIdx = FindBone(ATProceduralAnimNames::RightForeArm);
+	RightHandIdx = FindBone(ATProceduralAnimNames::RightHand);
+	LeftUpLegIdx = FindBone(ATProceduralAnimNames::LeftUpLeg);
+	LeftLegIdx = FindBone(ATProceduralAnimNames::LeftLeg);
+	LeftFootIdx = FindBone(ATProceduralAnimNames::LeftFoot);
+	LeftToeIdx = FindBone(ATProceduralAnimNames::LeftToeBase);
+	RightUpLegIdx = FindBone(ATProceduralAnimNames::RightUpLeg);
+	RightLegIdx = FindBone(ATProceduralAnimNames::RightLeg);
+	RightFootIdx = FindBone(ATProceduralAnimNames::RightFoot);
+
+	// Cache anatomical reference axes once per LOD/skeleton build instead of recomputing every frame.
+	CachedUpAxis = FVector::UpVector;
+	if (HeadIdx.IsValid() && HipsIdx.IsValid())
+	{
+		const FVector TorsoDir = (ComputeBoneCSLocationFast(Output.Pose, HeadIdx) - ComputeBoneCSLocationFast(Output.Pose, HipsIdx)).GetSafeNormal();
+		if (!TorsoDir.IsNearlyZero())
+		{
+			CachedUpAxis = TorsoDir;
+		}
+	}
+
+	CachedRightAxis = FVector::RightVector;
+	if (LeftArmIdx.IsValid() && RightArmIdx.IsValid())
+	{
+		const FVector ShoulderSpan = (ComputeBoneCSLocationFast(Output.Pose, RightArmIdx) - ComputeBoneCSLocationFast(Output.Pose, LeftArmIdx)).GetSafeNormal();
+		if (!ShoulderSpan.IsNearlyZero())
+		{
+			CachedRightAxis = ShoulderSpan;
+		}
+	}
+	CachedRightAxis = (CachedRightAxis - CachedUpAxis * FVector::DotProduct(CachedRightAxis, CachedUpAxis)).GetSafeNormal();
+
+	CachedForwardAxis = FVector::CrossProduct(CachedRightAxis, CachedUpAxis).GetSafeNormal();
+	if (LeftToeIdx.IsValid() && LeftFootIdx.IsValid())
+	{
+		const FVector ToeDir = ComputeBoneCSLocationFast(Output.Pose, LeftToeIdx) - ComputeBoneCSLocationFast(Output.Pose, LeftFootIdx);
+		if (FVector::DotProduct(CachedForwardAxis, ToeDir) < 0.0f)
+		{
+			CachedForwardAxis = -CachedForwardAxis;
+		}
+	}
 }
 
 static FQuat MakeRotToward(const FVector& FromDir, const FVector& ToDir, float Degrees)
@@ -161,80 +287,18 @@ static FQuat MakeRotToward(const FVector& FromDir, const FVector& ToDir, float D
 bool FATCharacterAnimInstanceProxy::Evaluate(FPoseContext& Output)
 {
 	Output.ResetToRefPose();
-
-	const FBoneContainer& BoneContainer = Output.Pose.GetBoneContainer();
-	auto FindBone = [&BoneContainer](const FName& BoneName) -> FCompactPoseBoneIndex
-	{
-		const int32 MeshIdx = BoneContainer.GetPoseBoneIndexForBoneName(BoneName);
-		return (MeshIdx != INDEX_NONE)
-			? BoneContainer.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIdx))
-			: FCompactPoseBoneIndex(INDEX_NONE);
-	};
-
-	const FCompactPoseBoneIndex HipsIdx = FindBone(ATProceduralAnimNames::Hips);
-	const FCompactPoseBoneIndex SpineIdx = FindBone(ATProceduralAnimNames::Spine);
-	const FCompactPoseBoneIndex Spine1Idx = FindBone(ATProceduralAnimNames::Spine1);
-	const FCompactPoseBoneIndex Spine2Idx = FindBone(ATProceduralAnimNames::Spine2);
-	const FCompactPoseBoneIndex NeckIdx = FindBone(ATProceduralAnimNames::Neck);
-	const FCompactPoseBoneIndex HeadIdx = FindBone(ATProceduralAnimNames::Head);
-	const FCompactPoseBoneIndex LeftShoulderIdx = FindBone(ATProceduralAnimNames::LeftShoulder);
-	const FCompactPoseBoneIndex LeftArmIdx = FindBone(ATProceduralAnimNames::LeftArm);
-	const FCompactPoseBoneIndex LeftForeArmIdx = FindBone(ATProceduralAnimNames::LeftForeArm);
-	const FCompactPoseBoneIndex LeftHandIdx = FindBone(ATProceduralAnimNames::LeftHand);
-	const FCompactPoseBoneIndex RightShoulderIdx = FindBone(ATProceduralAnimNames::RightShoulder);
-	const FCompactPoseBoneIndex RightArmIdx = FindBone(ATProceduralAnimNames::RightArm);
-	const FCompactPoseBoneIndex RightForeArmIdx = FindBone(ATProceduralAnimNames::RightForeArm);
-	const FCompactPoseBoneIndex RightHandIdx = FindBone(ATProceduralAnimNames::RightHand);
-	const FCompactPoseBoneIndex LeftUpLegIdx = FindBone(ATProceduralAnimNames::LeftUpLeg);
-	const FCompactPoseBoneIndex LeftLegIdx = FindBone(ATProceduralAnimNames::LeftLeg);
-	const FCompactPoseBoneIndex LeftFootIdx = FindBone(ATProceduralAnimNames::LeftFoot);
-	const FCompactPoseBoneIndex LeftToeIdx = FindBone(ATProceduralAnimNames::LeftToeBase);
-	const FCompactPoseBoneIndex RightUpLegIdx = FindBone(ATProceduralAnimNames::RightUpLeg);
-	const FCompactPoseBoneIndex RightLegIdx = FindBone(ATProceduralAnimNames::RightLeg);
-	const FCompactPoseBoneIndex RightFootIdx = FindBone(ATProceduralAnimNames::RightFoot);
+	EnsureBoneCache(Output);
 
 	if (!HipsIdx.IsValid() || !LeftArmIdx.IsValid() || !RightArmIdx.IsValid())
 	{
 		return true;
 	}
 
-	FCSPose<FCompactPose> CSPose;
-	CSPose.InitPose(Output.Pose);
+	const FVector& UpAxis = CachedUpAxis;
+	const FVector& RightAxis = CachedRightAxis;
+	const FVector& ForwardAxis = CachedForwardAxis;
 
-	auto GetCSLoc = [&CSPose](FCompactPoseBoneIndex Idx) -> FVector
-	{
-		return Idx.IsValid() ? CSPose.GetComponentSpaceTransform(Idx).GetLocation() : FVector::ZeroVector;
-	};
-
-	// Auto-detect anatomical axes in Component Space from the character's reference pose.
-	FVector UpAxis = FVector::UpVector;
-	if (HeadIdx.IsValid() && HipsIdx.IsValid())
-	{
-		const FVector TorsoDir = (GetCSLoc(HeadIdx) - GetCSLoc(HipsIdx)).GetSafeNormal();
-		if (!TorsoDir.IsNearlyZero())
-		{
-			UpAxis = TorsoDir;
-		}
-	}
-
-	FVector RightAxis = (GetCSLoc(RightArmIdx) - GetCSLoc(LeftArmIdx)).GetSafeNormal();
-	if (RightAxis.IsNearlyZero())
-	{
-		RightAxis = FVector::RightVector;
-	}
-	RightAxis = (RightAxis - UpAxis * FVector::DotProduct(RightAxis, UpAxis)).GetSafeNormal();
-
-	FVector ForwardAxis = FVector::CrossProduct(RightAxis, UpAxis).GetSafeNormal();
-	if (LeftToeIdx.IsValid() && LeftFootIdx.IsValid())
-	{
-		const FVector ToeDir = GetCSLoc(LeftToeIdx) - GetCSLoc(LeftFootIdx);
-		if (FVector::DotProduct(ForwardAxis, ToeDir) < 0.0f)
-		{
-			ForwardAxis = -ForwardAxis;
-		}
-	}
-
-	auto ApplyCSDelta = [&Output, &CSPose](FCompactPoseBoneIndex Idx, const FQuat& DeltaCSRot, const FVector& DeltaCSTrans = FVector::ZeroVector)
+	auto ApplyCSDelta = [&Output](FCompactPoseBoneIndex Idx, const FQuat& DeltaCSRot, const FVector& DeltaCSTrans = FVector::ZeroVector)
 	{
 		if (!Idx.IsValid())
 		{
@@ -242,8 +306,8 @@ bool FATCharacterAnimInstanceProxy::Evaluate(FPoseContext& Output)
 		}
 
 		const FCompactPoseBoneIndex ParentIdx = Output.Pose.GetParentBoneIndex(Idx);
-		const FTransform ParentCS = ParentIdx.IsValid() ? CSPose.GetComponentSpaceTransform(ParentIdx) : FTransform::Identity;
-		FTransform BoneCS = CSPose.GetComponentSpaceTransform(Idx);
+		const FTransform ParentCS = ParentIdx.IsValid() ? ComputeBoneCSTransformFast(Output.Pose, ParentIdx) : FTransform::Identity;
+		FTransform BoneCS = Output.Pose[Idx] * ParentCS;
 		if (!DeltaCSRot.IsIdentity())
 		{
 			BoneCS.SetRotation((DeltaCSRot * BoneCS.GetRotation()).GetNormalized());
@@ -255,116 +319,106 @@ bool FATCharacterAnimInstanceProxy::Evaluate(FPoseContext& Output)
 		Output.Pose[Idx] = BoneCS.GetRelativeTransform(ParentCS);
 	};
 
-	auto RefreshCS = [&Output, &CSPose]()
-	{
-		CSPose.InitPose(Output.Pose);
-	};
-
 	const float SinPhase = FMath::Sin(WalkCyclePhase);
 	const float CosPhase = FMath::Cos(WalkCyclePhase);
 	const float IdleWeight = 1.0f - SpeedAlpha;
 	const float BreathWave = FMath::Sin(IdleTime * 1.85f);
 	const float SwayWave = FMath::Sin(IdleTime * 0.72f);
-	const float EffectiveLantern = LanternAlpha * (1.0f - LedgeAlpha);
+	const float TrapTremor = FMath::Sin(IdleTime * 22.0f) * SteamTrapAlpha;
+	const float EffectiveLantern = LanternAlpha * (1.0f - LedgeAlpha) * (1.0f - SteamTrapAlpha);
 	const float EffectiveInteract = InteractAlpha * (1.0f - LedgeAlpha) * (1.0f - WalkieAlpha * 0.65f);
 
-	// 1. Hips: subtle idle weight shift + walk vertical bob + strafe banking + airborne tuck
+	// 1. Hips: idle weight shift + walk bob + strafe + airborne tuck + landing crouch dip
 	const FVector HipsShift =
-		RightAxis * (SwayWave * 1.1f * IdleWeight + StrafeAlpha * 1.8f) +
-		UpAxis * (FMath::Abs(SinPhase) * 2.8f * SpeedAlpha - 4.0f * AirAlpha);
+		RightAxis * (SwayWave * 1.1f * IdleWeight + StrafeAlpha * 1.8f + TrapTremor * 0.8f) +
+		UpAxis * (FMath::Abs(SinPhase) * 2.8f * SpeedAlpha - 4.0f * AirAlpha - 8.5f * LandingAlpha - 3.0f * SteamTrapAlpha);
 	const FQuat HipsYaw =
 		MakeRotToward(ForwardAxis, RightAxis, SinPhase * 3.5f * SpeedAlpha + SwayWave * 1.5f * IdleWeight) *
 		MakeRotToward(UpAxis, RightAxis, StrafeAlpha * 2.2f);
 	ApplyCSDelta(HipsIdx, HipsYaw, HipsShift);
-	RefreshCS();
 
-	// 2. Spine chain: breathing, forward locomotion lean, interact reach lean, strafe roll, and counter-rotation
+	// 2. Spine chain: breathing, forward locomotion lean, landing compression, steam-trap choking hunch
 	const float SpineLeanDeg =
 		(1.8f * BreathWave * IdleWeight) +
 		(5.5f * SpeedAlpha) +
-		(3.0f * AirAlpha) -
+		(3.0f * AirAlpha) +
+		(7.0f * LandingAlpha) +
+		(18.0f * SteamTrapAlpha) -
 		(6.0f * LedgeAlpha) +
 		(7.0f * EffectiveInteract);
-	const float SpineCounterYawDeg = -SinPhase * 5.0f * SpeedAlpha + SwayWave * 1.2f * IdleWeight;
+	const float SpineCounterYawDeg = -SinPhase * 5.0f * SpeedAlpha + SwayWave * 1.2f * IdleWeight + TrapTremor * 3.5f;
 	const float SpineBankDeg = StrafeAlpha * 2.3f;
 
 	ApplyCSDelta(SpineIdx,
 		MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.35f) *
 		MakeRotToward(UpAxis, RightAxis, SpineBankDeg * 0.40f) *
 		MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.35f));
-	RefreshCS();
 	ApplyCSDelta(Spine1Idx,
 		MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.35f) *
 		MakeRotToward(UpAxis, RightAxis, SpineBankDeg * 0.60f) *
 		MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.35f));
-	RefreshCS();
 	ApplyCSDelta(Spine2Idx,
 		MakeRotToward(UpAxis, ForwardAxis, SpineLeanDeg * 0.30f) *
 		MakeRotToward(ForwardAxis, RightAxis, SpineCounterYawDeg * 0.30f));
-	RefreshCS();
 
-	// 3. Neck & Head: follow player aim pitch + turn yaw lead + alive idle look + walkie collar-mic tilt
-	const float HeadYawSway = FMath::Sin(IdleTime * 0.53f) * 2.4f * IdleWeight + HeadYawLeadDeg;
-	const float WalkieHeadDipDeg = -5.0f * WalkieAlpha;
+	// 3. Neck & Head: player aim pitch + turn yaw lead + idle look + walkie collar tilt + steam trap cough dip
+	const float HeadYawSway = FMath::Sin(IdleTime * 0.53f) * 2.4f * IdleWeight + HeadYawLeadDeg + TrapTremor * 4.0f;
+	const float WalkieHeadDipDeg = -5.0f * WalkieAlpha - 8.0f * SteamTrapAlpha;
 	const float WalkieHeadTiltDeg = 7.5f * WalkieAlpha;
 	ApplyCSDelta(NeckIdx, MakeRotToward(ForwardAxis, UpAxis, (AimPitchDeg + WalkieHeadDipDeg) * 0.38f));
-	RefreshCS();
 	ApplyCSDelta(HeadIdx,
 		MakeRotToward(ForwardAxis, UpAxis, (AimPitchDeg + WalkieHeadDipDeg) * 0.62f) *
 		MakeRotToward(UpAxis, RightAxis, WalkieHeadTiltDeg) *
 		MakeRotToward(ForwardAxis, RightAxis, HeadYawSway));
-	RefreshCS();
 
-	// 4. Shoulders: subtle relaxed downward settle + gentle breathing lift
-	const float ShoulderSettleDeg = 5.0f - (1.4f * BreathWave * IdleWeight) - 10.0f * LedgeAlpha;
+	// 4. Shoulders: downward settle + breathing lift + choking shoulder hunch
+	const float ShoulderSettleDeg = 5.0f - (1.4f * BreathWave * IdleWeight) - 10.0f * LedgeAlpha - 12.0f * SteamTrapAlpha;
 	ApplyCSDelta(LeftShoulderIdx, MakeRotToward(-RightAxis, -UpAxis, ShoulderSettleDeg - 5.0f * EffectiveLantern));
 	ApplyCSDelta(RightShoulderIdx, MakeRotToward(RightAxis, -UpAxis, ShoulderSettleDeg - 4.0f * WalkieAlpha - 4.0f * EffectiveInteract));
-	RefreshCS();
 
-	// 5. Upper Arms: natural stance, walk swing, left-arm lantern carry, right-arm walkie or interact reach
+	// 5. Upper Arms: stance, swing, lantern, walkie, interact, and steam-trap protective shielding
 	const float LeftArmSwingDeg = SinPhase * 22.0f * SpeedAlpha * (1.0f - EffectiveLantern * 0.70f);
 	const float RightArmSwingDeg = -SinPhase * 22.0f * SpeedAlpha;
 
-	const float LeftLowerDeg = 71.0f - 18.0f * AirAlpha - 155.0f * LedgeAlpha - 16.0f * EffectiveLantern;
-	const float LeftForwardDeg = FMath::Lerp(6.0f + LeftArmSwingDeg, 48.0f, EffectiveLantern);
+	const float LeftLowerDeg = 71.0f - 18.0f * AirAlpha - 155.0f * LedgeAlpha - 16.0f * EffectiveLantern - 18.0f * SteamTrapAlpha;
+	const float LeftForwardDeg = FMath::Lerp(6.0f + LeftArmSwingDeg, 48.0f, FMath::Max(EffectiveLantern, SteamTrapAlpha * 0.90f));
 	const FQuat LeftArmRot =
+		MakeRotToward(ForwardAxis, RightAxis, 18.0f * SteamTrapAlpha) *
 		MakeRotToward(-UpAxis, ForwardAxis, LeftForwardDeg) *
 		MakeRotToward(-RightAxis, -UpAxis, LeftLowerDeg);
 	ApplyCSDelta(LeftArmIdx, LeftArmRot);
 
-	const float RightLowerDeg = (71.0f - 18.0f * AirAlpha - 155.0f * LedgeAlpha) * (1.0f - 0.14f * WalkieAlpha) - 28.0f * EffectiveInteract;
-	const float RightBaseFwdDeg = 6.0f + RightArmSwingDeg + (52.0f * EffectiveInteract);
+	const float RightLowerDeg = (71.0f - 18.0f * AirAlpha - 155.0f * LedgeAlpha) * (1.0f - 0.14f * WalkieAlpha) - 28.0f * EffectiveInteract - 18.0f * SteamTrapAlpha;
+	const float RightBaseFwdDeg = 6.0f + RightArmSwingDeg + (52.0f * EffectiveInteract) + (44.0f * SteamTrapAlpha);
 	const float RightForwardDeg = FMath::Lerp(RightBaseFwdDeg, 62.0f, WalkieAlpha);
-	const float RightInwardDeg = 22.0f * WalkieAlpha + 8.0f * EffectiveInteract;
+	const float RightInwardDeg = 22.0f * FMath::Max(WalkieAlpha, SteamTrapAlpha) + 8.0f * EffectiveInteract;
 	const FQuat RightArmRot =
 		MakeRotToward(ForwardAxis, -RightAxis, RightInwardDeg) *
 		MakeRotToward(-UpAxis, ForwardAxis, RightForwardDeg) *
 		MakeRotToward(RightAxis, -UpAxis, RightLowerDeg);
 	ApplyCSDelta(RightArmIdx, RightArmRot);
-	RefreshCS();
 
-	// 6. Forearms: read actual post-upper-arm bone direction so elbow bend is anatomically clean
+	// 6. Forearms: single-pass component-space look-up from updated upper arms
 	if (LeftForeArmIdx.IsValid() && LeftHandIdx.IsValid())
 	{
-		const FVector LeftForeDir = (GetCSLoc(LeftHandIdx) - GetCSLoc(LeftForeArmIdx)).GetSafeNormal();
+		const FVector LeftForeDir = (ComputeBoneCSLocationFast(Output.Pose, LeftHandIdx) - ComputeBoneCSLocationFast(Output.Pose, LeftForeArmIdx)).GetSafeNormal();
 		const float BaseLeftElbowDeg = 15.0f + 18.0f * FMath::Max(0.0f, SinPhase) * SpeedAlpha + 12.0f * AirAlpha + 20.0f * LedgeAlpha;
-		const float LeftElbowDeg = FMath::Lerp(BaseLeftElbowDeg, 58.0f, EffectiveLantern);
+		const float LeftElbowDeg = FMath::Lerp(BaseLeftElbowDeg, 72.0f, FMath::Max(EffectiveLantern * 0.8f, SteamTrapAlpha));
 		ApplyCSDelta(LeftForeArmIdx, MakeRotToward(LeftForeDir, ForwardAxis, LeftElbowDeg));
 	}
 
 	if (RightForeArmIdx.IsValid() && RightHandIdx.IsValid())
 	{
-		const FVector RightForeDir = (GetCSLoc(RightHandIdx) - GetCSLoc(RightForeArmIdx)).GetSafeNormal();
+		const FVector RightForeDir = (ComputeBoneCSLocationFast(Output.Pose, RightHandIdx) - ComputeBoneCSLocationFast(Output.Pose, RightForeArmIdx)).GetSafeNormal();
 		const float BaseElbowDeg = 15.0f + 18.0f * FMath::Max(0.0f, -SinPhase) * SpeedAlpha + 12.0f * AirAlpha + 20.0f * LedgeAlpha - 10.0f * EffectiveInteract;
-		const float RightElbowDeg = FMath::Lerp(FMath::Max(6.0f, BaseElbowDeg), 96.0f, WalkieAlpha);
-		const FQuat TuckIn = MakeRotToward(ForwardAxis, -RightAxis, 16.0f * WalkieAlpha);
+		const float RightElbowDeg = FMath::Lerp(FMath::Max(6.0f, BaseElbowDeg), 96.0f, FMath::Max(WalkieAlpha, SteamTrapAlpha * 0.85f));
+		const FQuat TuckIn = MakeRotToward(ForwardAxis, -RightAxis, 16.0f * FMath::Max(WalkieAlpha, SteamTrapAlpha));
 		ApplyCSDelta(RightForeArmIdx, TuckIn * MakeRotToward(RightForeDir, ForwardAxis, RightElbowDeg));
 	}
-	RefreshCS();
 
-	// 7. Upper Legs: grounded stance + walk stride + lateral strafe spread + jump/ledge tuck
-	const float LeftHipDeg = -SinPhase * 28.0f * SpeedAlpha + 20.0f * AirAlpha + 22.0f * LedgeAlpha;
-	const float RightHipDeg = SinPhase * 28.0f * SpeedAlpha + 10.0f * AirAlpha + 16.0f * LedgeAlpha;
+	// 7. Upper Legs: grounded stance + walk stride + strafe spread + jump/landing/ledge/trap flex
+	const float LeftHipDeg = -SinPhase * 28.0f * SpeedAlpha + 20.0f * AirAlpha + 22.0f * LedgeAlpha + 14.0f * LandingAlpha + 8.0f * SteamTrapAlpha;
+	const float RightHipDeg = SinPhase * 28.0f * SpeedAlpha + 10.0f * AirAlpha + 16.0f * LedgeAlpha + 14.0f * LandingAlpha + 8.0f * SteamTrapAlpha;
 	const float StrafeLegSpreadDeg = StrafeAlpha * 7.5f;
 	ApplyCSDelta(LeftUpLegIdx,
 		MakeRotToward(-UpAxis, ForwardAxis, LeftHipDeg) *
@@ -372,26 +426,24 @@ bool FATCharacterAnimInstanceProxy::Evaluate(FPoseContext& Output)
 	ApplyCSDelta(RightUpLegIdx,
 		MakeRotToward(-UpAxis, ForwardAxis, RightHipDeg) *
 		MakeRotToward(-UpAxis, RightAxis, FMath::Max(0.0f, StrafeLegSpreadDeg) + 1.5f));
-	RefreshCS();
 
-	// 8. Lower Legs (Knees): always bend backward relative to actual shin direction
+	// 8. Lower Legs (Knees): bend backward relative to actual shin direction
 	if (LeftLegIdx.IsValid() && LeftFootIdx.IsValid())
 	{
-		const FVector LeftShinDir = (GetCSLoc(LeftFootIdx) - GetCSLoc(LeftLegIdx)).GetSafeNormal();
-		const float LeftKneeDeg = 3.5f + 42.0f * FMath::Max(0.0f, -CosPhase) * SpeedAlpha + 30.0f * AirAlpha + 32.0f * LedgeAlpha;
+		const FVector LeftShinDir = (ComputeBoneCSLocationFast(Output.Pose, LeftFootIdx) - ComputeBoneCSLocationFast(Output.Pose, LeftLegIdx)).GetSafeNormal();
+		const float LeftKneeDeg = 3.5f + 42.0f * FMath::Max(0.0f, -CosPhase) * SpeedAlpha + 30.0f * AirAlpha + 32.0f * LedgeAlpha + 24.0f * LandingAlpha + 12.0f * SteamTrapAlpha;
 		ApplyCSDelta(LeftLegIdx, MakeRotToward(LeftShinDir, -ForwardAxis, LeftKneeDeg));
 	}
 	if (RightLegIdx.IsValid() && RightFootIdx.IsValid())
 	{
-		const FVector RightShinDir = (GetCSLoc(RightFootIdx) - GetCSLoc(RightLegIdx)).GetSafeNormal();
-		const float RightKneeDeg = 3.5f + 42.0f * FMath::Max(0.0f, CosPhase) * SpeedAlpha + 22.0f * AirAlpha + 24.0f * LedgeAlpha;
+		const FVector RightShinDir = (ComputeBoneCSLocationFast(Output.Pose, RightFootIdx) - ComputeBoneCSLocationFast(Output.Pose, RightLegIdx)).GetSafeNormal();
+		const float RightKneeDeg = 3.5f + 42.0f * FMath::Max(0.0f, CosPhase) * SpeedAlpha + 22.0f * AirAlpha + 24.0f * LedgeAlpha + 24.0f * LandingAlpha + 12.0f * SteamTrapAlpha;
 		ApplyCSDelta(RightLegIdx, MakeRotToward(RightShinDir, -ForwardAxis, RightKneeDeg));
 	}
-	RefreshCS();
 
-	// 9. Feet: counter-pitch slightly during walk so soles stay flat near contact
-	ApplyCSDelta(LeftFootIdx, MakeRotToward(ForwardAxis, UpAxis, -SinPhase * 12.0f * SpeedAlpha - 14.0f * AirAlpha));
-	ApplyCSDelta(RightFootIdx, MakeRotToward(ForwardAxis, UpAxis, SinPhase * 12.0f * SpeedAlpha - 10.0f * AirAlpha));
+	// 9. Feet: counter-pitch during walk/air/landing
+	ApplyCSDelta(LeftFootIdx, MakeRotToward(ForwardAxis, UpAxis, -SinPhase * 12.0f * SpeedAlpha - 14.0f * AirAlpha - 8.0f * LandingAlpha));
+	ApplyCSDelta(RightFootIdx, MakeRotToward(ForwardAxis, UpAxis, SinPhase * 12.0f * SpeedAlpha - 10.0f * AirAlpha - 8.0f * LandingAlpha));
 
 	return true;
 }

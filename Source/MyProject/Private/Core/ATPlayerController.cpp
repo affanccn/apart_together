@@ -97,6 +97,11 @@ void AATPlayerController::BeginPlay()
 	StartChapterAmbientAudio();
 	ApplyMasterVolume(GlobalMasterVolume);
 
+	if (!ShouldShowMainMenuOnStart() && PlayerCameraManager)
+	{
+		PlayerCameraManager->StartCameraFade(1.0f, 0.0f, 0.55f, FLinearColor::Black, false, false);
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		InitUITimerHandle = World->GetTimerManager().SetTimerForNextTick(this, &AATPlayerController::InitializeCinematicUI);
@@ -789,6 +794,14 @@ void AATPlayerController::Server_RequestTravelToNextChapter_Implementation()
 		{
 			ATGM->TravelToNextChapterAuthority();
 		}
+	}
+}
+
+void AATPlayerController::Client_PlayCameraFade_Implementation(float FromAlpha, float ToAlpha, float Duration, FLinearColor Color, bool bHoldWhenFinished)
+{
+	if (PlayerCameraManager)
+	{
+		PlayerCameraManager->StartCameraFade(FromAlpha, ToAlpha, Duration, Color, false, bHoldWhenFinished);
 	}
 }
 

@@ -238,6 +238,14 @@ bool AATGameMode::ExecuteServerTravelAuthority(const FString& MapPath)
 	}
 
 	bTravelInProgress = true;
+	for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (AATPlayerController* ATPC = Cast<AATPlayerController>(It->Get()))
+		{
+			ATPC->Client_PlayCameraFade(0.0f, 1.0f, 0.35f, FLinearColor::Black, true);
+		}
+	}
+
 	const FString TravelURL = FString::Printf(TEXT("%s?listen"), *MapPath);
 	UE_LOG(LogApartTogether, Log, TEXT("ExecuteServerTravelAuthority: ServerTravel -> %s"), *TravelURL);
 	if (!World->ServerTravel(TravelURL, false))
@@ -351,6 +359,10 @@ void AATGameMode::HandlePlayerFallRespawn(AATPlayerBase* FallenPlayer)
 	if (AController* Ctrl = FallenPlayer->GetController())
 	{
 		Ctrl->SetControlRotation(TargetRot);
+		if (AATPlayerController* ATPC = Cast<AATPlayerController>(Ctrl))
+		{
+			ATPC->Client_PlayCameraFade(1.0f, 0.0f, 0.55f, FLinearColor::Black, false);
+		}
 	}
 
 	if (PlayerRole == EATPlayerRole::Eiren)

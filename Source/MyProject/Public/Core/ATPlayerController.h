@@ -58,6 +58,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ApartTogether|Progression")
 	void RequestTravelToNextChapter();
 
+	UFUNCTION(Client, Reliable)
+	void Client_PlayCameraFade(float FromAlpha, float ToAlpha, float Duration, FLinearColor Color, bool bHoldWhenFinished);
+
 	// Runtime Settings, Menu Actions & Audio Helpers
 	static float GetGlobalMouseSensitivity() { return GlobalMouseSensitivity; }
 	static float GetGlobalMasterVolume() { return GlobalMasterVolume; }

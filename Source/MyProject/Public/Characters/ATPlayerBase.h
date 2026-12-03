@@ -28,6 +28,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
+	virtual void CalcCamera(float DeltaTime, struct FMinimalViewInfo& OutResult) override;
+	virtual void Landed(const FHitResult& Hit) override;
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void OnRep_Controller() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -94,6 +96,7 @@ public:
 	void Multicast_PlayInteractGesture();
 
 	float GetInteractGestureAlpha() const;
+	float GetLandingImpactAlpha() const;
 
 protected:
 	void UpdatePartnerPresenceVisuals();
@@ -205,5 +208,9 @@ private:
 	float FootstepTimer = 0.1f;
 	float InteractKickAlpha = 0.0f;
 	double LastInteractGestureWorldTime = -10.0;
+	double LastLandingWorldTime = -10.0;
+	float LastLandingStrength = 0.0f;
+	FVector ProceduralCameraLocOffset = FVector::ZeroVector;
+	FRotator ProceduralCameraRotOffset = FRotator::ZeroRotator;
 	bool bLanternAudioInitialized = false;
 };

@@ -81,6 +81,7 @@ protected:
 	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 
 	void InitBrushesAndStyles();
+	void LoadUITexturesIfNeeded();
 	void TryBindGameState();
 	void DetectCurrentChapterIntro();
 	void UpdateInputModeForOverlays();
@@ -295,6 +296,8 @@ private:
 	EATPlayerRole CurrentRole = EATPlayerRole::None;
 	bool bIsWalkieTransmitting = false;
 	bool bLastLanternState = false;
+	bool bTexturesLoaded = false;
+	int32 LastTensionDisplayMode = -1;
 	FText CurrentPromptText;
 
 	bool bBoundToController = false;

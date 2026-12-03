@@ -2,6 +2,7 @@
 
 #include "Characters/ATPlayerBase.h"
 #include "Camera/CameraComponent.h"
+#include "Camera/CameraTypes.h"
 #include "Characters/ATCharacterAnimInstance.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
@@ -283,6 +284,44 @@ float AATPlayerBase::GetInteractGestureAlpha() const {
   return FMath::Sin(UE_PI * static_cast<float>(Elapsed / 0.45));
 }
 
+void AATPlayerBase::Landed(const FHitResult &Hit) {
+  Super::Landed(Hit);
+
+  if (const UWorld *World = GetWorld()) {
+    LastLandingWorldTime = World->GetTimeSeconds();
+    const float FallSpeed = FMath::Max(0.0f, -GetVelocity().Z);
+    LastLandingStrength = FMath::Clamp(FallSpeed / 550.0f, 0.25f, 1.0f);
+  }
+}
+
+float AATPlayerBase::GetLandingImpactAlpha() const {
+  const UWorld *World = GetWorld();
+  if (!World || LastLandingWorldTime < 0.0) {
+    return 0.0f;
+  }
+
+  const double Elapsed = World->GetTimeSeconds() - LastLandingWorldTime;
+  if (Elapsed < 0.0 || Elapsed > 0.32) {
+    return 0.0f;
+  }
+
+  return FMath::Sin(UE_PI * static_cast<float>(Elapsed / 0.32)) * LastLandingStrength;
+}
+
+void AATPlayerBase::CalcCamera(float DeltaTime, FMinimalViewInfo &OutResult) {
+  Super::CalcCamera(DeltaTime, OutResult);
+
+  if (IsLocallyControlled()) {
+    if (!ProceduralCameraRotOffset.IsNearlyZero()) {
+      OutResult.Rotation =
+          (FQuat(OutResult.Rotation) * FQuat(ProceduralCameraRotOffset)).Rotator();
+    }
+    if (!ProceduralCameraLocOffset.IsNearlyZero()) {
+      OutResult.Location += OutResult.Rotation.RotateVector(ProceduralCameraLocOffset);
+    }
+  }
+}
+
 void AATPlayerBase::Jump() {
   if (bIsHangingOnLedge) {
     RequestReleaseLedge();
@@ -331,6 +370,9 @@ void AATPlayerBase::EnterLedgeHangAuthority(const FVector &AnchorWorldLocation,
 
   SetActorLocation(LedgeAnchorLocation, false, nullptr,
                    ETeleportType::TeleportPhysics);
+  if (AATPlayerController *ATPC = Cast<AATPlayerController>(GetController())) {
+    ATPC->Client_PlayCameraFade(0.60f, 0.0f, 0.28f, FLinearColor::Black, false);
+  }
   if (UCharacterMovementComponent *CMC = GetCharacterMovement()) {
     CMC->StopMovementImmediately();
     CMC->SetMovementMode(MOVE_None);
@@ -387,9 +429,9 @@ void AATPlayerBase::Server_ReleaseLedge_Implementation() {
 
 void AATPlayerBase::OnRep_IsHangingOnLedge() {
   RefreshActorTickState();
-  if (!bIsHangingOnLedge && !bInSteamTrap && FirstPersonCamera) {
-    FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
-    FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
+  if (!bIsHangingOnLedge && !bInSteamTrap) {
+    ProceduralCameraLocOffset = FVector::ZeroVector;
+    ProceduralCameraRotOffset = FRotator::ZeroRotator;
   }
 }
 
@@ -464,9 +506,9 @@ void AATPlayerBase::SetSteamTrapTensionAuthority(bool bActive,
 
 void AATPlayerBase::OnRep_InSteamTrap() {
   RefreshActorTickState();
-  if (!bInSteamTrap && !bIsHangingOnLedge && FirstPersonCamera) {
-    FirstPersonCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 64.0f));
-    FirstPersonCamera->SetRelativeRotation(FRotator::ZeroRotator);
+  if (!bInSteamTrap && !bIsHangingOnLedge) {
+    ProceduralCameraLocOffset = FVector::ZeroVector;
+    ProceduralCameraRotOffset = FRotator::ZeroRotator;
   }
 }
 
@@ -496,9 +538,8 @@ void AATPlayerBase::Tick(float DeltaTime) {
     const float OffsetZ = FMath::Cos(TimeSec * 31.0) * (ShakeAmp * 0.75f);
     const float RollDeg = FMath::Sin(TimeSec * 14.5) * RollAmp;
 
-    FirstPersonCamera->SetRelativeLocation(
-        FVector(0.0f, OffsetY, 64.0f + OffsetZ));
-    FirstPersonCamera->SetRelativeRotation(FRotator(0.0f, 0.0f, RollDeg));
+    ProceduralCameraLocOffset = FVector(0.0f, OffsetY, OffsetZ);
+    ProceduralCameraRotOffset = FRotator(0.0f, 0.0f, RollDeg);
 
     const float PulseInterval = FMath::Lerp(3.2f, 0.85f, Fatigue);
     if (LedgeStrainSound &&
@@ -529,8 +570,8 @@ void AATPlayerBase::Tick(float DeltaTime) {
     const float SwayY =
         FMath::Sin(TimeSec * 9.0) * FMath::Lerp(0.25f, 1.6f, Fatigue);
 
-    FirstPersonCamera->SetRelativeLocation(FVector(0.0f, SwayY, 64.0f));
-    FirstPersonCamera->SetRelativeRotation(FRotator(PitchDeg, 0.0f, RollDeg));
+    ProceduralCameraLocOffset = FVector(0.0f, SwayY, 0.0f);
+    ProceduralCameraRotOffset = FRotator(PitchDeg, 0.0f, RollDeg);
 
     const float PulseInterval = FMath::Lerp(2.2f, 0.50f, Fatigue);
     if (SteamTrapPulseSound &&
@@ -541,6 +582,7 @@ void AATPlayerBase::Tick(float DeltaTime) {
     }
   } else if (IsLocallyControlled() && FirstPersonCamera) {
     InteractKickAlpha = FMath::FInterpTo(InteractKickAlpha, 0.0f, DeltaTime, 12.0f);
+    const float LandingAlpha = GetLandingImpactAlpha();
     const UCharacterMovementComponent *CMC = GetCharacterMovement();
     const FVector Vel = GetVelocity();
     const float HorizSpeed = FVector(Vel.X, Vel.Y, 0.0f).Size();
@@ -556,10 +598,10 @@ void AATPlayerBase::Tick(float DeltaTime) {
       const float BobY = FMath::Cos(HeadBobPhase * 0.5f) * 1.0f * SpeedRatio;
       const float BobRoll = FMath::Sin(HeadBobPhase * 0.5f) * 0.30f * SpeedRatio;
 
-      FirstPersonCamera->SetRelativeLocation(
-          FVector(InteractKickAlpha * 1.8f, BobY, 64.0f + BobZ));
-      FirstPersonCamera->SetRelativeRotation(
-          FRotator(-1.3f * InteractKickAlpha, 0.0f, BobRoll));
+      ProceduralCameraLocOffset =
+          FVector(InteractKickAlpha * 1.8f, BobY, BobZ - 5.5f * LandingAlpha);
+      ProceduralCameraRotOffset =
+          FRotator(-1.3f * InteractKickAlpha - 1.8f * LandingAlpha, 0.0f, BobRoll);
 
       FootstepTimer -= DeltaTime;
       if (FootstepTimer <= 0.0f) {
@@ -574,16 +616,12 @@ void AATPlayerBase::Tick(float DeltaTime) {
       }
     } else {
       FootstepTimer = 0.08f;
-      const FVector CurLoc = FirstPersonCamera->GetRelativeLocation();
-      const FVector TargetLoc(InteractKickAlpha * 1.8f, 0.0f, 64.0f);
-      const FRotator TargetRot(-1.3f * InteractKickAlpha, 0.0f, 0.0f);
-      if (!CurLoc.Equals(TargetLoc, 0.05f) ||
-          !FirstPersonCamera->GetRelativeRotation().Equals(TargetRot, 0.05f)) {
-        FirstPersonCamera->SetRelativeLocation(
-            FMath::VInterpTo(CurLoc, TargetLoc, DeltaTime, 14.0f));
-        FirstPersonCamera->SetRelativeRotation(FMath::RInterpTo(
-            FirstPersonCamera->GetRelativeRotation(), TargetRot, DeltaTime, 14.0f));
-      }
+      const FVector TargetLoc(InteractKickAlpha * 1.8f, 0.0f, -5.5f * LandingAlpha);
+      const FRotator TargetRot(-1.3f * InteractKickAlpha - 1.8f * LandingAlpha, 0.0f, 0.0f);
+      ProceduralCameraLocOffset =
+          FMath::VInterpTo(ProceduralCameraLocOffset, TargetLoc, DeltaTime, 14.0f);
+      ProceduralCameraRotOffset =
+          FMath::RInterpTo(ProceduralCameraRotOffset, TargetRot, DeltaTime, 14.0f);
     }
   }
 }
