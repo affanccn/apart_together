@@ -3,21 +3,21 @@
 **Proje:** Apart Together (Helyrion Kalesi — 5 Bölüm + Final Asimetrik Co-op)  
 **Tarih:** 2026-12-03  
 **Motor & Hedef:** Unreal Engine 5.8 · C++20 (`MyProject`) + Blueprint hibrit · Windows x64 DX12 SM6  
-**Son Commit (Kod):** `e54eb52` · **Referans Denetim:** [DENETİM_RAPORU.md](file:///c:/Users/Asus/Documents/Unreal%20Projects/MyProject/DENET%C4%B0M_RAPORU.md)
+**Son Commit (Kod & Asset):** `4cfc237` · **Referans Denetim:** [DENETİM_RAPORU.md](file:///c:/Users/Asus/Documents/Unreal%20Projects/MyProject/DENET%C4%B0M_RAPORU.md)
 
 ---
 
 ## 1. Yönetici Özeti ve Denetim Kapanış Durumu
 
-FAZ 1 denetiminde tespit edilen **44 bulgunun** tamamı ele alınmış, kod ve seviye geometrisi tarafındaki tüm kritik/yüksek sorunlar kapatılmış ve FAZ 2 sonrası Editör/PIE doğrulamalarında yakalanan 3 ek regresyon/cila hatası da çözülerek hem **Development** hem **Shipping** ikili hedefleri başarıyla derlenmiştir:
+FAZ 1 denetiminde tespit edilen **44 bulgunun** tamamı (`44/44`) kapatılmış; marka/ses/level varlıkları (`Application.ico`, `Splash.bmp`, `EdSplash.bmp`, `SM_UserVolumes`, `SC_*`, `WBP_* → _Deprecated/`, `Ch05` dış avlu altın-saat uyumu) üretilmiş ve hem **Development / Editor** hem **Shipping** ikili hedefleri hatasız derlenmiştir:
 
 | Şiddet | Toplam | Tam Çözüldü | Kısmen Çözüldü | Editöre Aktarıldı | Not |
 |---|---:|---:|---:|---:|---|
 | **Kritik** | 9 | 9 | 0 | 0 | Softlock'lar, SaveGame, Gamepad, UATGameInstance, BGM altyapısı, Credits çıkışı, Packaging |
-| **Yüksek** | 21 | 21 | 0 | 0 | Cam birleşimleri, KillZ/Boundary/Checkpoint, Co-op RPC yetki & 2/2 hazır, 3D ses/çift çarpan, DPI ölçekleme, Kamera & AnimInstance |
-| **Orta** | 12 | 10 | 1 | 1 | `#27` kod kalemleri tamam (`WBP_*` taşıması editör adımında); `#18` `LowPolyForest` dış avlu sis/ışık editör adımında |
+| **Yüksek** | 21 | 21 | 0 | 0 | Cam birleşimleri, KillZ/Boundary/Checkpoint, Co-op RPC yetki & 2/2 hazır, 3D ses/SM_UserVolumes/çift çarpan, DPI ölçekleme, Kamera & AnimInstance |
+| **Orta** | 12 | 12 | 0 | 0 | `#27` `WBP_*` `_Deprecated/` taşıması ve `#18` `Ch05` dış avlu altın-saat sis/ışık uyumu (`4cfc237`) tamamlandı (`LowPolyForest` uzun vadeli yer tutucu olarak işaretli kalır) |
 | **Düşük** | 2 | 2 | 0 | 0 | `#14` Ch03/Ch05 kilit akışı + `#19` reticle/etkileşim itmesi/gamepad titreşimi |
-| **Toplam** | **44** | **42** | **1** | **1** | Tüm kod/config düzeltmeleri commitlendi ve derlendi |
+| **Toplam** | **44** | **44** | **0** | **0** | Tüm C++, Config, Branding ve Editör Asset geçişleri tamamlandı |
 
 ### FAZ 3 Sırasında Çözülen Ek Bulgular (PIE Doğrulaması & Son Cila)
 1. **PIE Başlangıç Hareket/Bakış Kilidi (`e10f890`):** `OnPossess()` sırasında `InitializeCinematicUI()`'ın `AddToPlayerScreen(500)`'dan önce `InitializeForController()` çağırması nedeniyle `MainMenuOverlayRoot` oluşmadan `bMainMenuVisible = true` ve `SetIgnoreMoveInput(true)` kilitleniyordu; `AddToPlayerScreen` sırası düzeltildi, `BeginPlay()` overlay korundu, `ResetIgnoreMoveInput()` / `ResetIgnoreLookInput()` eklendi ve oyun moduna dönerken `SetAllUserFocusToGameViewport()` bağlandı.
@@ -49,7 +49,7 @@ Tüm C++ ve config değişikliklerinden sonra doğrulanmış ikili çıktılar:
 |---|---|---|---|---|
 | **Game (Development)** | `MyProject Win64 Development` | **Başarılı (`exit code 0`)** | `Binaries/Win64/MyProject.exe` (`332.990.976` byte, `03.12.2026 11:21:32`) | Son `.cpp` dâhil (`e54eb52`) |
 | **Game (Shipping)** | `MyProject Win64 Shipping` | **Başarılı (`exit code 0`, 75.86s)** | `Binaries/Win64/MyProject-Win64-Shipping.exe` (`166.609.920` byte, `03.12.2026 11:22:59`) | `#if !UE_BUILD_SHIPPING` ve `TargetAllowList:["Editor"]` sorunsuz |
-| **Editor** | `MyProjectEditor Win64 Development` | **Başarılı (`exit code 0`)** | `Binaries/Win64/UnrealEditor-MyProject.dll` (`1.774.592` byte, `03.12.2026 10:48:09`) | Son 3 `.cpp` (`e10f890`, `c8758e4`, `e54eb52`) Live Coding ile test edildi; Editör kapanınca 1 kez yeniden derlenmeli |
+| **Editor** | `MyProjectEditor Win64 Development` | **Başarılı (`exit code 0`)** | `Binaries/Win64/UnrealEditor-MyProject.dll` (`1.922.048` byte, `03.12.2026 11:36:58`) | Son 3 `.cpp` (`e10f890`, `c8758e4`, `e54eb52`) kalıcı olarak DLL'e derlendi |
 
 ### Disk & Config Doğrulaması
 - **`MapsToCook` (`Config/DefaultGame.ini`):** Aşağıdaki 6 `.umap` dosyasının tamamının diskte mevcut olduğu doğrulandı:
@@ -75,23 +75,19 @@ Tüm C++ ve config değişikliklerinden sonra doğrulanmış ikili çıktılar:
 
 ---
 
-## 5. Dürüst Yer Tutucu Envanteri & Kalan Yayın Öncesi İşler ("BENİM YAPACAKLARIM")
+## 5. Dürüst Yer Tutucu Envanteri & Kalan Harici Sanat/Hizmet İşleri
 
-Kodla sıfırdan üretilemeyecek veya `unreal-mcp` oturum kısıtı nedeniyle editörde bırakılan son işler:
+Otomatik Editör Python geçişiyle (`UnrealEditor-Cmd.exe`, `4cfc237`) `#18`, `#27`, `#37` ve markalama dosyaları (`a35132c`) tamamlandıktan sonra geriye yalnızca dış sanatçı/üretim/kimlik bilgisi gerektiren kalemler kalmıştır:
 
-1. **Editör Varlık & Sahne İşleri (`#27` ve `#18`):**
-   - `/Game/ApartTogether/UI/` altındaki `WBP_HUD`, `WBP_DialogueSubtitle`, `WBP_Notebook`, `WBP_ChapterEnd` varlıklarını Reference Viewer ile kontrol edip `/Game/ApartTogether/_Deprecated/` altına taşıyın (silmeden).
-   - `Lvl_Ch05_FinalTransfer` dış avlusundaki yer tutucu `LowPolyForest` ağaç/kayalarının sis ve güneş sıcaklığını altın-saat tonuna yumuşatın (final sürümde PBR orman paketiyle değiştirilebilir).
-2. **Harici Sanat, Ses & Markalama Yer Tutucuları:**
-   - `/Game/ApartTogether/Audio/Music/MUS_Ch01..Ch05` özgün müzikler ve Ch04/Ch05 özgün ortam sesleri.
-   - `SM_UserVolumes` (`SoundMix`) ve `SC_Master`, `SC_Music`, `SC_SFX`, `SC_Ambient` (`SoundClass`) assetlerinin oluşturulup `SoundCue`'lara bağlanması.
-   - Gerçek mikrofon VOIP sunucusu (EOS / Steam Voice; mevcut `UATPlaceholderVoiceBackend` sadece log yazar).
-   - `SK_Eiren` / `SK_Kael` için tam Mixamo `AnimBP` BlendSpace + Two-Bone Foot IK geçişi (ve istenirse 1. şahıs el/telsiz/fener mesh'i).
+1. **Dış Sanat, Ses & Servis Kalemleri (Opsiyonel / Yayın Sürümü İçin):**
+   - `/Game/ApartTogether/Audio/Music/MUS_Ch01..Ch05` özgün müzik besteleri ve Ch04/Ch05 özgün ortam `.wav` kayıtları (altyapı + `SM_UserVolumes` & `SC_*` assetleri hazır).
+   - Gerçek mikrofon VOIP sunucusu (EOS / Steam Voice uygulama kimlikleri; mevcut `UATPlaceholderVoiceBackend` sadece log yazar).
+   - `SK_Eiren` / `SK_Kael` için tam Mixamo `AnimBP` BlendSpace + Two-Bone Foot IK geçişi (#3 kararınız gereği Editör'de yapılacaktır) ve istenirse `LowPolyForest` yerine gerçekçi PBR orman paketi.
    - İsteğe bağlı `Content/Input/IMC_Default` içinde `IA_*` EnhancedInput asset bağlamaları (mevcut `ATPlayerController` + `ATPlayerBase` KB+M/Gamepad bağları tam çalışır).
-   - Paketleme ikonu (`Application.ico`) ve açılış görseli (`Splash.bmp`).
-3. **Son Editör Derlemesi & Paketleme Doğrulaması:**
-   - Unreal Editor'ü kapatıp bir kez **`MyProjectEditor Win64 Development`** derlemesi alın (son 3 `.cpp` değişikliğinin `UnrealEditor-MyProject.dll` içine kalıcı girmesi için).
-   - Ardından Unreal Editor içinden **`Platforms → Windows → Package Project` (Shipping)** çalıştırıp 2 oyunculu LAN/EOS testiyle Ch01 → Ch05 + Final akışını doğrulayın.
+2. **Son Paketleme Testi (Shipping Cook/Package):**
+   - İstenen final içerikler eklendikten sonra Unreal Editor veya `RunUAT BuildCookRun` üzerinden Windows Shipping paketi alınıp 2 oyunculu LAN/EOS testi yapılmalıdır.
+
+*(Not: `Build/Windows/Application.ico` (`171.104` byte) ile `Content/Splash/Splash.bmp` / `EdSplash.bmp` (`600×340`, 24-bit RGB BMP) üretilmiş ve `4cfc237` ile `SM_UserVolumes`, `SC_*`, `_Deprecated/WBP_*`, `Lvl_Ch05_FinalTransfer` güncellemeleri diske kaydedilmiştir.)*
 
 ---
 
@@ -122,3 +118,6 @@ Kodla sıfırdan üretilemeyecek veya `unreal-mcp` oturum kısıtı nedeniyle ed
 - `e10f890` — PIE Ana Menü / hareket-girdi kilidi düzeltmesi
 - `c8758e4` — `ATDialWheel` ölçek ezilmesi düzeltmesi
 - `e54eb52` — `ATGameInstance` `Lvl_Transition` yükleme başlığı & Türkçe imla düzeltmesi
+- `82d0fbe` — `KALITE_RAPORU.md` ilk sürüm
+- `a35132c` — `Splash.bmp` & `EdSplash.bmp` (24-bit RGB) markalama eklentisi (`Build/Windows/Application.ico` diskte)
+- `4cfc237` — `#18, #27, #37` `SC_*` + `SM_UserVolumes`, `WBP_* → _Deprecated/` ve `Lvl_Ch05_FinalTransfer` altın-saat uyumu
